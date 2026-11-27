@@ -204,6 +204,8 @@ $body
       expect(failure.exitCode, isNonZero);
       expect(loads.readAsStringSync(), beforeFailure);
     },
+    // Three cold VM starts; the default 30 s is meant for in-process tests.
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(

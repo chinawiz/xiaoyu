@@ -36,7 +36,7 @@ dart run tool/harness.dart gc --unpin RUN_ID
 
 字节统计为文件逻辑大小；APFS 克隆、压缩、快照会使实际磁盘释放量不同，需结合清理前后 `du` 判断。本次采用按数量保留，成功和失败日志都受历史运行保留上限约束，尚未实现内容哈希 blob 去重。旧研究探针、手动截图和交接材料等非 runs 临时文件，本轮按用途清理；今后仍应及时删除过期的临时记录，避免它们继续固定旧证据。
 
-check 执行 Skill 加载门禁、SDK 版本、Dart AST 分层与依赖策略、格式、严格分析、中英文 ARB、权限说明、临时目录离线重新生成 l10n/Drift、全部宿主测试和有效行覆盖率。生成文件不手改；check 不自动更新黄金图或门槛。测试采用假凭证、临时 SQLite、Dio 内存适配和 IO 网络拒绝，不调用真实 Vidu；设备入口也替换收费 API、信令与媒体。校验错误不输出请求体、真实 token 或密钥。测试源中的 key/token 都是显式假值。
+check 执行 Skill 加载门禁、SDK 版本、Dart AST 分层与依赖策略、格式、严格分析、中英文 ARB、权限说明、临时目录离线重新生成 l10n/Drift、全部宿主测试和有效行覆盖率。Dart AST 分层检查及覆盖率、执行统计由 `tool/harness/policy_check.dart` 在子进程中运行，其余 harness 命令启动时不编译 analyzer。生成文件不手改；check 不自动更新黄金图或门槛。测试采用假凭证、临时 SQLite、Dio 内存适配和 IO 网络拒绝，不调用真实 Vidu；设备入口也替换收费 API、信令与媒体。校验错误不输出请求体、真实 token 或密钥。测试源中的 key/token 都是显式假值。
 
 ## 已安装 Skill 的发现与加载
 
@@ -80,7 +80,7 @@ build/harness/design-reference.png 是 design.html 的浏览器对照；design-c
 
 ## 构建、设备与完成状态
 
-build 支持 android/ios/both，分别生成 debug APK 与无签名 iOS 真机包；校验官方原生栈与权限编译宏，保存产物摘要。无签名构建不是安装/运行验收。device 必须指定已连接手机，iOS 使用官方 integration_test driver 以支持无线调试，Android 使用 flutter test；均保留已安装应用的数据，不执行卸载。使用 integration_test/offline_smoke_test.dart：独立临时数据库、导航、权限状态读取、模拟通话前后台释放、数据库重开；不会索取/重置权限、读取真实 Key 或建立收费会话。模拟媒体通过不代表真实音视频或计费通过。
+build 支持 android/ios/both，分别生成 debug APK 与无签名 iOS 真机包；校验官方原生栈与权限编译宏（读取 target 下各模块目录的编译参数，新旧 Xcode 的目录命名都认），保存产物摘要。无签名构建不是安装/运行验收。device 必须指定已连接手机，iOS 使用官方 integration_test driver 以支持无线调试，Android 使用 flutter test；均保留已安装应用的数据，不执行卸载。使用 integration_test/offline_smoke_test.dart：独立临时数据库、导航、权限状态读取、模拟通话前后台释放、数据库重开；不会索取/重置权限、读取真实 Key 或建立收费会话。模拟媒体通过不代表真实音视频或计费通过。
 
 report / finish 分别列出 code、build.android/ios、device.android/ios、visualReview 与 mcpEvidence。passed/failed/blocked/unverified/not_applicable 各有独立含义。工具缺失、超时、网络错误不能变成 passed。finish 要求代码、受影响双端构建、设备和 UI 审查证据；自由文本验收条件仍须人工对照，程序不理解自然语言目标是否真正完成。未验证时返回非零，不把代码检查成功包装成整体完成。
 

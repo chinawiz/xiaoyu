@@ -314,3 +314,39 @@ Character 在既有 config JSON 增加 voiceProvider，旧记录默认为 qwen_o
 
 
 按用户要求，将 Android 与 iOS 发布合并为一个 Mobile release 工作流。共享任务输出同一版本、标签和安装包文件名，逻辑检查只执行一次；Linux APK 与 macOS 未签名 IPA 并行构建，唯一发布任务依赖两端成功，收集两份安装包并生成联合 SHA256SUMS，再发布同一 Release。任一端失败不执行发布，重试同次运行复用标签。保留原 android-release.yml 路径及运行编号连续性，避免新工作流重置 Android 版本码；删除独立 iOS 工作流。替代方案：仅把两个独立发布任务放入同一 YAML 仍会创建两个 Release；复用标签但由两端分别公开会暴露暂缺另一端附件的版本。因此采用唯一汇总发布任务。来源：[GitHub Actions 工作流依赖语法](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds)。继续只发布 ARM64 APK、未签名 IPA，GitHub 不运行 UI 测试。
+
+## 2026-11-27：构建期选择 Vidu 国内或国际环境
+
+来源：Vidu 官方实时版快速开始 https://platform.vidu.com/vidu-stream/doc/s2-avatar/realtime/quick-start 写明默认使用国内环境（api.vidu.cn），可切换海外环境（api.vidu.com），且国内环境用国内 Key、国外环境用国外 Key；官方示例 quickstart.py 的 ENV_BASES 同样只有这两项，HTTP 与 WebSocket 共用同一 base、路径一致。实时版参数页 https://platform.vidu.com/vidu-stream/doc/s2-avatar/realtime/parameters 的能力表写明 Doubao 的 text_msg、text_dialog 为国内不支持、海外支持，session_update 修改 voice 仍不支持，rtc.provider 取值包含 agora。两个站点的音色页内嵌同一份 717 个音色的载荷（ali 56、doubao3 293、doubao2 66、async 302），仅展示语言不同。国际站 service.vidu.com 的官方形象接口于 2026-11-27 匿名读取成功，返回 24 个角色，结构与国内一致、内容为英文，不随 accept-language 变化。
+
+必要性：用户使用 platform.vidu.com 注册的账号，应用三处写死 vidu.cn，“检查连接”向 api.vidu.cn 发送海外 Key 得到 401。新增领域枚举 ViduPlatform（cn/intl），承载接口与信令域名、官方形象目录域名、实时音色目录及 Doubao 文字对话能力，由 `--dart-define=VIDU_PLATFORM=intl` 在构建期选择。未指定时为国内，未知取值在首次读取时抛出 ArgumentError，不静默回落到另一环境。AppRuntime 把同一个平台交给 ViduApi、ViduSignaling、OfficialCatalog 和 CallCoordinator，页面经 ScreenController 读取。HTTP 与目录请求改用平台拼接的绝对地址，使注入的离线客户端也落到对应环境。无新增依赖或原生桥接。
+
+音色：生成器新增 `--platform cn|intl|all`，国际快照写入独立的 voice_catalog_intl_data.g.dart，国内生成文件保持原样。国际目录为 ali→qwen_omni（56 个，ID 与国内一致）与 doubao2→doubao（66 个），元数据取自国际站英文页面。两个 Doubao 目录有 2 个相同 ID，其余互不重叠；不属于当前环境的音色在创建收费会话前拒绝。千问试听沿用按 ID 精确匹配的 ali_media.json，海外 Doubao 只保留 doubao_media.json 中恰好同 ID 的媒体，不猜测链接。默认音色 Serena 在两边的千问目录中都存在，历史 Cherry/Chelsie 的保留规则不变。
+
+能力：豆包的 text_dialog 仅在国际环境放行，国内仍提示不支持；通话中更换音色对两个环境的豆包都继续拒绝。快捷动作（text_action）两边均支持，保持不变。
+
+替代方案：在应用内增加运行时切换，需要同时处理已保存角色、凭证与音色的归属，并改动界面、文案和黄金图，本次不做；直接把域名改成国际版会使国内账号不可用，不采用；注册国内账号可以不改代码，是用户可选的另一条路。
+
+验证：默认构建下原有测试、黄金图与请求域名不变；新增测试覆盖平台解析与未知取值、两套目录及其交集、跨环境音色拒绝、HTTP/信令/官方目录按环境取域名且不向目录服务发送凭证、运行时装配一致性、国际环境豆包文字输入面板与音色列表。带 `VIDU_PLATFORM=intl` 编译可选中国际环境。本次会话没有可用的 Dart MCP，以 CLI 静态分析和 flutter test 代替。离线测试不证明平台接受请求，真实鉴权、音色与收费通话仍需用户在国际版构建上验证。
+
+## 2026-11-27：黄金图基线迁移到当前开发机
+
+来源：用户确认在本机重新生成基线。本机为 macOS 27.2，苹方位于 /System/Library/AssetsV2/com_apple_MobileAsset_Font8，原基线由另一版本的系统字体渲染。未改动的 f2f3f7f 在本机运行时，30 张黄金图全部出现 0.01%～0.18%（48～636 像素）的差异，Android 与 iOS 同名页面数值完全相同，说明差异来自字体渲染而非布局。
+
+处理：test/support/fonts.dart 改为在 com_apple_MobileAsset_Font* 各版本目录中按名称顺序查找 PingFang.ttc，找不到时给出指向 XIAOYU_TEST_FONT 的明确错误；XIAOYU_TEST_FONT 仍然优先，只有 Font7 的宿主取到的文件与原来相同。随后用专门的 golden-update 命令重新生成 test/ui/goldens 的 30 张图，新基线与重新生成前失败用例的 testImage 逐字节一致。新旧对照保存在被忽略的 build/harness/golden-review-20261127（原图、新图、隔离差异、遮罩差异各 30 张），仅供审查，不构成视觉确认。
+
+边界：基线现在对应 macOS 27.2 的苹方与 Flutter 3.50.0；其他系统字体版本的宿主须按 HARNESS.md 重新对照，不能直接比较。GitHub 工作流不运行黄金图，不受影响。替代方案是保留原基线并接受本机 check 长期失败，或放宽比较阈值，均不采用。
+
+## 2026-11-27：Harness 的 analyzer 检查移到独立进程
+
+来源：test/harness/skills_test.dart 的 “CLI emits installed bodies…” 用例在默认 30 秒超时内顺序启动三次 harness 命令行。tool/harness.dart import 了 package:analyzer（只有 check 的分层检查和覆盖率统计用到），每次启动都从源码即时编译它：2026-11-27 在本机实测单次约 22 秒 CPU、峰值内存 1.1 GB，同一命令用预编译 kernel 执行只要 1 秒。当天该用例在完整 check 中两次超时、单独运行三次超时，其余 755 个测试通过；上游没有相关修复。
+
+处理：新增入口 tool/harness/policy_check.dart，调用 inspectProject、coverageResult、executionResult 并输出一行 JSON；tool/harness.dart 不再 import policy.dart，check 通过子进程取得结果。检查规则、判定条件、步骤名称和证据文件不变；子进程失败或没有输出时 policy 与 coverage 记为失败，不会变成通过。实测主脚本启动降到约 3 秒、约 400 MB。
+
+同次修改：ios-permissions 原先只读取 permission_handler_apple.build/Debug-iphoneos/permission_handler_apple.build 下的宏参数，Xcode 27.2 把该模块目录命名为 permission_handler_apple-t.build，步骤因此得到空列表。现改为读取该 target 下所有模块目录的 common-args.resp，新旧命名都覆盖；对宏值的要求不变。
+
+显式超时：修复后该用例单独运行三次均在 8 秒内完成，但在全部测试并发运行时三次冷启动仍超过默认的 30 秒（同日完整 check 再次超时，其余 759 个测试通过）。30 秒是给进程内单元测试的默认值，因此按用户决定给这一个用例显式的 3 分钟预算；断言不变，其余测试保持默认超时。
+
+替代方案：只放宽该用例的超时而不移出 analyzer，命令启动仍然很慢，在较慢的机器上继续临界，不采用；把 policy.dart 拆成有无 analyzer 的两个文件，改动面更大且 coverageResult 本身依赖 AST，不采用。
+
+验证：新增进程内测试覆盖子进程入口的 JSON 输出、参数校验、命令日志首行解析和两种目录命名；harness 自测 54 个全部通过，原超时用例单独运行三次均在 8 秒内完成。子进程入口另在真实项目上手工执行：policy 返回 0 条发现，results 返回覆盖率 92.86%（17 个文件，无低于 60%）以及上次测试日志的执行统计。

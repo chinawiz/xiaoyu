@@ -13,6 +13,7 @@ import '../data/services/agora_rtc.dart';
 import '../data/services/official_catalog.dart';
 import '../data/services/microphone_permission.dart';
 import '../domain/models.dart';
+import '../domain/vidu_platform.dart';
 
 class AppRuntime {
   AppRuntime(
@@ -21,29 +22,39 @@ class AppRuntime {
     this.api,
     this.profileId, {
     CallCoordinator? callsOverride,
-  }) {
+    ViduPlatform? platform,
+  }) : platform = platform ?? buildPlatform {
     characters = CharacterRepository(local, credentials, api);
     calls =
         callsOverride ??
         CallCoordinator(
           api: api,
           store: DriftCallStore(local),
-          signalFactory: ViduSignaling.new,
+          signalFactory: (credential, liveId) =>
+              ViduSignaling(credential, liveId, platform: this.platform),
           rtcFactory: AgoraRtcSession.new,
           microphonePermission: MicrophonePermission.request,
+          platform: this.platform,
         );
   }
   final LocalRepository local;
   final CredentialRepository credentials;
   final ViduApi api;
   final String profileId;
+  final ViduPlatform platform;
   late final CharacterRepository characters;
   late final CallCoordinator calls;
-  static Future<AppRuntime> open() async {
+  static Future<AppRuntime> open({ViduPlatform? platform}) async {
     final local = await LocalRepository.open();
     final credentials = CredentialRepository(local);
     await credentials.load();
-    return AppRuntime(local, credentials, ViduApi(), await local.profileId());
+    return AppRuntime(
+      local,
+      credentials,
+      ViduApi(platform: platform),
+      await local.profileId(),
+      platform: platform,
+    );
   }
 
   Future<void> reconcileKnownCalls() async {
@@ -80,7 +91,9 @@ final historyProvider = StreamProvider(
   (ref) => ref.watch(runtimeProvider).local.watchCalls(),
 );
 final officialCatalogProvider = FutureProvider((ref) {
-  final catalog = OfficialCatalog();
+  final catalog = OfficialCatalog(
+    platform: ref.watch(runtimeProvider).platform,
+  );
   ref.onDispose(catalog.dispose);
   return catalog.load();
 });

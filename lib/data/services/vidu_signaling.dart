@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/call_ports.dart';
 import '../../domain/models.dart';
+import '../../domain/vidu_platform.dart';
 
 class ViduSignaling implements Signaling {
   ViduSignaling(
@@ -13,11 +14,14 @@ class ViduSignaling implements Signaling {
     this.liveId, {
     Future<WebSocket> Function(String, Map<String, String>)? connector,
     this.connectTimeout = const Duration(seconds: 10),
-  }) : _connector = connector ?? _connect;
+    ViduPlatform? platform,
+  }) : _connector = connector ?? _connect,
+       platform = platform ?? buildPlatform;
   static Future<WebSocket> _connect(String url, Map<String, String> headers) =>
       WebSocket.connect(url, headers: headers);
   final Future<WebSocket> Function(String, Map<String, String>) _connector;
   final Duration connectTimeout;
+  final ViduPlatform platform;
   final Credential credential;
   final String liveId;
   final String connectionId = const Uuid().v4();
@@ -30,7 +34,7 @@ class ViduSignaling implements Signaling {
   Stream<Json> get events => _events.stream;
   @override
   Future<void> connect() async {
-    final uri = Uri.https('api.vidu.cn', '/live/ws/live/connect', {
+    final uri = Uri.https(platform.apiHost, '/live/ws/live/connect', {
       'live_id': liveId,
       'conn_id': connectionId,
     }).replace(scheme: 'wss');

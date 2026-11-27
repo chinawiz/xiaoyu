@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/domain/voice_catalog.dart';
+import 'package:xiaoyu/domain/vidu_platform.dart';
 import 'package:xiaoyu/ui/voice_picker.dart';
 import 'package:xiaoyu/domain/voice_preview.dart';
 
@@ -26,6 +27,46 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('the global environment lists overseas Doubao voices only', (
+    tester,
+  ) async {
+    final fixture = Fixture(platform: ViduPlatform.intl);
+    await fixture.open();
+    addTearDown(fixture.close);
+    await fixture.pump(
+      tester,
+      page: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => chooseVoice(context, 'Serena'),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('voice-preview-Serena')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('voice-provider-doubao')));
+    await tester.pumpAndSettle();
+    // Shared with the mainland catalog, so its supplied sample is still there.
+    expect(
+      find.byKey(const Key('voice-preview-en_female_stokie_uranus_bigtts')),
+      findsOneWidget,
+    );
+    // The first mainland voice must not lead the global list.
+    expect(
+      find.byKey(const Key('voice-select-zh_female_vv_uranus_bigtts')),
+      findsNothing,
+    );
+    await reveal(
+      tester,
+      find.byKey(
+        const Key('voice-select-en_male_adam-imitation_uranus_bigtts'),
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'preview loading can be cancelled; failures retry and background stops',
     (tester) async {

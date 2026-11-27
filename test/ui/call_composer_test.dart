@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/application/call_coordinator.dart';
 import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/vidu_platform.dart';
 import 'package:xiaoyu/domain/voice_catalog.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 import 'package:xiaoyu/presentation/quick_actions.dart';
@@ -28,6 +29,7 @@ void main() {
   Future<({Fixture fixture, _Signal signal, fake.FakeStore store})> open(
     WidgetTester tester, {
     Character character = fake.character,
+    ViduPlatform? platform,
   }) async {
     final signal = _Signal(), store = fake.FakeStore();
     final calls = CallCoordinator(
@@ -37,8 +39,9 @@ void main() {
       rtcFactory: () => fake.FakeRtc(),
       microphonePermission: () async => true,
       queryDelays: [],
+      platform: platform,
     );
-    final fixture = Fixture(callsOverride: calls);
+    final fixture = Fixture(callsOverride: calls, platform: platform);
     await fixture.open();
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
@@ -74,6 +77,30 @@ void main() {
       expect(data.store.texts, isEmpty);
     },
   );
+
+  testWidgets('Global Doubao keeps text chat available', (tester) async {
+    final data = await open(
+      tester,
+      character: fake.character.copyWith(
+        voiceProvider: VoiceProvider.doubao,
+        voice: 'en_male_adam-imitation_uranus_bigtts',
+      ),
+      platform: ViduPlatform.intl,
+    );
+    await panel(tester);
+    expect(find.byKey(const Key('text-chat-unsupported')), findsNothing);
+    await tester.enterText(find.byKey(const Key('chat-input')), 'Hello');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('chat-send')));
+    await tester.pumpAndSettle();
+    expect(data.signal.commands.last.type, 102);
+    expect(
+      jsonObject(data.signal.commands.last.payload['text_dialog'])['content'],
+      'Hello',
+    );
+    expect(data.store.texts.values.single['delivery'], 'sent');
+    expect(find.byKey(const Key('call-composer-error')), findsNothing);
+  });
 
   testWidgets(
     'call has no transcript or inline input; keyboard opens dismissible draft',

@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/voice_preview.dart';
+import '../domain/vidu_platform.dart';
 import '../domain/voice_catalog.dart';
+import '../presentation/controllers.dart';
 import '../presentation/voice_preview.dart';
 import 'core/design.dart';
 import 'core/widgets.dart';
@@ -18,9 +20,10 @@ String voiceProviderLabel(BuildContext context, VoiceProvider provider) =>
 String voiceSelectionLabel(
   BuildContext context,
   VoiceProvider provider,
-  String id,
-) =>
-    '${voiceProviderLabel(context, provider)} · ${findVoice(provider, id)?.name ?? id}';
+  String id, {
+  ViduPlatform? platform,
+}) =>
+    '${voiceProviderLabel(context, provider)} · ${findVoice(provider, id, platform: platform)?.name ?? id}';
 
 Future<VoiceSelection?> chooseVoice(
   BuildContext context,
@@ -98,7 +101,7 @@ class _VoicePickerState extends ConsumerState<VoicePicker>
     ref.listen(voicePreviewStateProvider(previewKey), (_, next) {
       if (next.value?.failed == true) notice(context, s.voicePreviewFailed);
     });
-    final entries = officialVoices
+    final entries = voicesFor(ref.read(controllerProvider).platform)
         .where((voice) => voice.provider == provider)
         .toList();
     final selectedIndex = entries.indexWhere(

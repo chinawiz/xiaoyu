@@ -10,6 +10,7 @@ import '../application/call_coordinator.dart';
 import '../data/character_repository.dart';
 import '../domain/models.dart';
 import '../domain/official_character.dart';
+import '../domain/vidu_platform.dart';
 
 export '../app/runtime.dart'
     show callProvider, charactersProvider, officialCatalogProvider;
@@ -108,6 +109,7 @@ class ScreenController {
   bool get remembered => _runtime.credentials.remembered;
   bool get hasCredentialProfile => _runtime.credentials.currentId != null;
   String get profileId => _runtime.profileId;
+  ViduPlatform get platform => _runtime.platform;
   File image(String path) => _runtime.local.image(path);
   Future<String?> nickname() => _runtime.local.setting('nickname');
   Future<Character?> character(String id, {String? editId}) async =>

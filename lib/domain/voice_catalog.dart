@@ -1,4 +1,7 @@
+import 'vidu_platform.dart';
+
 part 'voice_catalog_data.g.dart';
+part 'voice_catalog_intl_data.g.dart';
 
 enum VoiceProvider {
   qwenOmni('qwen_omni'),
@@ -37,8 +40,18 @@ class VoiceOption {
   }
 }
 
-VoiceOption? findVoice(VoiceProvider provider, String id) {
-  for (final voice in officialVoices) {
+/// Realtime voices published for one Vidu environment.
+List<VoiceOption> voicesFor(ViduPlatform platform) => switch (platform) {
+  ViduPlatform.cn => officialVoices,
+  ViduPlatform.intl => intlVoices,
+};
+
+VoiceOption? findVoice(
+  VoiceProvider provider,
+  String id, {
+  ViduPlatform? platform,
+}) {
+  for (final voice in voicesFor(platform ?? buildPlatform)) {
     if (voice.provider == provider && voice.id == id) return voice;
   }
   return null;
@@ -46,6 +59,10 @@ VoiceOption? findVoice(VoiceProvider provider, String id) {
 
 // Earlier releases offered these Qwen voices. Preserve saved preferences while
 // making their absence from the current public catalog visible in the picker.
-bool isCompatibleVoice(VoiceProvider provider, String id) =>
-    findVoice(provider, id) != null ||
+bool isCompatibleVoice(
+  VoiceProvider provider,
+  String id, {
+  ViduPlatform? platform,
+}) =>
+    findVoice(provider, id, platform: platform) != null ||
     (provider == VoiceProvider.qwenOmni && {'Cherry', 'Chelsie'}.contains(id));

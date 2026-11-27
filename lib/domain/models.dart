@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'vidu_platform.dart';
 import 'voice_catalog.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -211,7 +212,7 @@ class CallSnapshot {
   );
 }
 
-void validateCharacterDetails(Character c) {
+void validateCharacterDetails(Character c, {ViduPlatform? platform}) {
   if (c.name.trim().isEmpty ||
       c.persona.trim().isEmpty ||
       c.name.runes.length > 30 ||
@@ -220,13 +221,13 @@ void validateCharacterDetails(Character c) {
       c.voice.isEmpty) {
     throw const AppFailure('characterFieldsIncomplete');
   }
-  if (!isCompatibleVoice(c.voiceProvider, c.voice)) {
+  if (!isCompatibleVoice(c.voiceProvider, c.voice, platform: platform)) {
     throw const AppFailure('voiceInvalid');
   }
 }
 
-Json buildSession(Character c, String profileId) {
-  validateCharacterDetails(c);
+Json buildSession(Character c, String profileId, {ViduPlatform? platform}) {
+  validateCharacterDetails(c, platform: platform);
   if (!c.ready) throw const AppFailure('characterIncomplete');
   // User text is preserved verbatim; the wrapper is explicit and predictable.
   return {

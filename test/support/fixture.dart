@@ -12,6 +12,7 @@ import 'package:xiaoyu/data/local/database.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/data/services/vidu_api.dart';
 import 'package:xiaoyu/domain/models.dart' as domain;
+import 'package:xiaoyu/domain/vidu_platform.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 import 'package:xiaoyu/presentation/voice_preview.dart';
 import 'package:xiaoyu/domain/voice_preview.dart';
@@ -60,10 +61,12 @@ class Fixture {
     this.historyCount = 1,
     this.previewAudio,
     this.apiOverride,
+    this.platform,
   });
   final CallCoordinator? callsOverride;
   final PreviewAudio? previewAudio;
   final ViduApi? apiOverride;
+  final ViduPlatform? platform;
   final Future<void> Function(bool)? screenAwake;
   final String locale;
   final int historyCount;
@@ -86,9 +89,11 @@ class Fixture {
       apiOverride ??
           ViduApi(
             client: offlineDio((_) => throw StateError('Unexpected HTTP')),
+            platform: platform,
           ),
       'offline-profile',
       callsOverride: callsOverride,
+      platform: platform,
     );
     if (!empty) {
       await local.saveCharacter(

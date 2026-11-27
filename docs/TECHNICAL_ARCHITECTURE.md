@@ -410,7 +410,7 @@ SessionRequestBuilder 只接受不可变的 CharacterSnapshot、ProfileSnapshot 
 
 ## 10. Vidu HTTP 接入与错误模型
 
-国内固定 `https://api.vidu.cn`。DTO 只在 Service 边界使用，通过 Mapper 转领域对象。缺失可选字段容忍，缺少 live ID、RTC provider 或必要凭证则返回协议错误，并进入资源核对，不把响应原文直接输出到 UI。
+国内环境固定 `https://api.vidu.cn`，国际环境固定 `https://api.vidu.com`，由构建参数 `VIDU_PLATFORM` 选择，运行时不切换。DTO 只在 Service 边界使用，通过 Mapper 转领域对象。缺失可选字段容忍，缺少 live ID、RTC provider 或必要凭证则返回协议错误，并进入资源核对，不把响应原文直接输出到 UI。
 
 | API | 用途 | 重试策略 |
 | --- | --- | --- |
@@ -431,7 +431,7 @@ Vidu 文档部分创建 API 使用 `X-Request-ID`。客户端可保存它用于�
 
 ## 11. WebSocket 协议适配
 
-使用 `wss://api.vidu.cn/live/ws/live/connect?live_id=...&conn_id=...`，Header 鉴权。建立连接后先安装唯一接收循环和事件订阅，再发送 conn_init，避免快速回执在监听前丢失。
+国内使用 `wss://api.vidu.cn/live/ws/live/connect?live_id=...&conn_id=...`，国际环境的主机为 `api.vidu.com`，路径相同，均为 Header 鉴权。建立连接后先安装唯一接收循环和事件订阅，再发送 conn_init，避免快速回执在监听前丢失。
 
 ```json
 {

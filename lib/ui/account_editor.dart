@@ -456,7 +456,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                       key: const Key('choose-voice'),
                       title: Text(s.voice),
                       subtitle: Text(
-                        voiceSelectionLabel(context, c.voiceProvider, c.voice),
+                        voiceSelectionLabel(
+                          context,
+                          c.voiceProvider,
+                          c.voice,
+                          platform: ref.read(controllerProvider).platform,
+                        ),
                       ),
                       trailing: const Icon(Icons.chevron_right, size: 18),
                       onTap: busy

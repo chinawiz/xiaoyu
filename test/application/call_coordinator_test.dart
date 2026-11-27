@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/application/call_coordinator.dart';
 import 'package:xiaoyu/domain/call_ports.dart';
 import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/vidu_platform.dart';
 import 'package:xiaoyu/domain/voice_catalog.dart';
 
 const character = Character(
@@ -261,6 +262,48 @@ void main() {
     call.sendAction('Wave');
     expect(signal.sent.last, 101);
   });
+
+  test(
+    'global Doubao accepts text dialogue and still refuses voice changes',
+    () async {
+      final api = FakeApi();
+      final store = FakeStore();
+      final signal = FakeSignal();
+      final rtc = FakeRtc();
+      final call = CallCoordinator(
+        api: api,
+        store: store,
+        signalFactory: (_, _) => signal,
+        rtcFactory: () => rtc,
+        microphonePermission: () async => true,
+        queryDelays: [],
+        platform: ViduPlatform.intl,
+      );
+      addTearDown(call.dispose);
+      const voice = 'en_male_adam-imitation_uranus_bigtts';
+      await call.start(
+        character.copyWith(voiceProvider: VoiceProvider.doubao, voice: voice),
+        credential,
+        'profile',
+      );
+      expect(call.snapshot.interactive, isTrue);
+      expect(api.lastBody!['avatar']['voice'], voice);
+      await call.sendText('Hello');
+      expect(signal.sent.last, 102);
+      expect(store.texts.values.single['delivery'], 'sent');
+      await expectLater(
+        call.changeVoice(voice),
+        throwsA(
+          isA<AppFailure>().having(
+            (e) => e.code,
+            'code',
+            'voiceChangeUnsupported',
+          ),
+        ),
+      );
+      expect(call.snapshot.voice, voice);
+    },
+  );
 
   test(
     'wrong-provider voices are rejected before paid creation or update',

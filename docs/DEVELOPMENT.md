@@ -47,7 +47,9 @@ flutter build apk --debug
 flutter build ios --debug --no-codesign
 ```
 
-Android 调试包位于 `build/app/outputs/flutter-apk/app-debug.apk`。iOS 无签名产物不能直接安装到真机。Android release 读取本地 `android/key.properties` 的固定签名；未配置时保留本地调试签名兼容行为。GitHub 自动发布强制使用仓库 Secrets 中的专用签名，详见 [Android 自动发布](ANDROID_RELEASE.md)。
+默认构建连接 Vidu 国内环境（`api.vidu.cn`）。使用 Vidu 国际版账号时，在构建命令上加 `--dart-define=VIDU_PLATFORM=intl`，例如 `flutter build apk --debug --dart-define=VIDU_PLATFORM=intl`；应用会改用 `api.vidu.com`、`service.vidu.com` 和海外音色目录。`flutter run` 同样支持该参数。两个环境的 API Key 不通用，界面内没有切换入口；取值拼写错误时应用会在启动时报错，而不是回落到国内环境。
+
+Android 调试包位于 `build/app/outputs/flutter-apk/app-debug.apk`。覆盖安装到已有该应用的手机时使用 `adb install -r <apk>`；Flutter 3.50.0 的 `flutter install` 会先卸载旧版，应用数据（包括已保存的 API Key）随之清空。iOS 无签名产物不能直接安装到真机。Android release 读取本地 `android/key.properties` 的固定签名；未配置时保留本地调试签名兼容行为。GitHub 自动发布强制使用仓库 Secrets 中的专用签名，详见 [Android 自动发布](ANDROID_RELEASE.md)。
 
 ## 本地验证
 
@@ -62,7 +64,7 @@ AI 开发与任务验收流程见 [AGENTS.md](../AGENTS.md) 和 [Harness 使用�
 
 自动测试使用临时数据库、假凭证和模拟媒体，不创建收费会话。手机矩阵以 `harness.yaml` 为准：当前覆盖 320×568、360×800、402×874 竖屏、Android/iOS、中英文及 1/2 倍字号。平板、桌面和横屏不属于当前验收范围。
 
-黄金图通过独立命令 `dart run tool/harness.dart golden-update` 更新后审核，普通检查不会自动接受截图。宿主截图受 Flutter 和 macOS 系统字体版本影响，不能证明设备上的动态玻璃效果。
+黄金图通过独立命令 `dart run tool/harness.dart golden-update` 更新后审核，普通检查不会自动接受截图。宿主截图受 Flutter 和 macOS 系统字体版本影响，不能证明设备上的动态玻璃效果。当前基线于 2026-11-27 在 macOS 27.2 上重新生成；测试会在系统字体资产目录中查找苹方，也可用 `XIAOYU_TEST_FONT` 指定字体文件。
 
 Material/Cupertino 控件已迁移至 Flutter 官方独立包 `material_ui` 和 `cupertino_ui`；本地化委托通过 `l10n.yaml` 配置随标准命令生成。验收状态以本地 `report` 最新结果为准，不将历史构建或模拟媒体测试当成当前版本的完整验收。
 

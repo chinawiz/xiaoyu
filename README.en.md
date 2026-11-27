@@ -54,6 +54,8 @@ Real calls require real-time API access and sufficient balance on [Vidu](https:/
 
 The mainland China version of Doubao supports voice and quick actions. Text conversations and changing voices during a call are currently unavailable. Keep the app in the foreground during calls.
 
+Accounts and API keys are not shared between the China and global Vidu platforms. The default build targets the China platform. To use a [Vidu global](https://platform.vidu.com/) account, build with `--dart-define=VIDU_PLATFORM=intl` as described in the [Development Guide](docs/DEVELOPMENT.md); in that build, the global Doubao catalog supports text conversations.
+
 The app is currently in closed beta. The component edition, knowledge base import, memory management, and in-app voice cloning are not yet available. See the [Usage Guide](docs/USAGE.md) for the full scope.
 
 ## Detailed Documentation

@@ -1,22 +1,27 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/models.dart';
+import '../../domain/vidu_platform.dart';
 
-/// A website catalog observed on 2026-11-09, separate from the public OpenAPI.
-/// Never sends the user's Vidu API Key or browser cookies to this service.
+/// A website catalog observed on 2026-11-09 (China) and 2026-11-27 (global),
+/// separate from the public OpenAPI. Never sends the user's Vidu API Key or
+/// browser cookies to this service.
 class OfficialCatalog {
-  OfficialCatalog({Dio? client})
-    : _client =
+  OfficialCatalog({Dio? client, ViduPlatform? platform})
+    : platform = platform ?? buildPlatform,
+      _client =
           client ??
           Dio(
             BaseOptions(
-              baseUrl: 'https://service.vidu.cn',
               connectTimeout: const Duration(seconds: 10),
               receiveTimeout: const Duration(seconds: 15),
               followRedirects: false,
             ),
-          );
+          ) {
+    _client.options.baseUrl = 'https://${this.platform.catalogHost}';
+  }
   final Dio _client;
+  final ViduPlatform platform;
   void dispose() => _client.close();
   Future<List<Json>> load() async {
     try {

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/data/services/vidu_signaling.dart';
 import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/vidu_platform.dart';
 
 class SocketDouble extends Stream<Object?> implements WebSocket {
   final source = StreamController<Object?>.broadcast();
@@ -81,6 +82,27 @@ void main() {
       expect(() => signal.send(1, {}), throwsA(isA<AppFailure>()));
     },
   );
+  test('the global environment authenticates to its own host', () async {
+    final socket = SocketDouble();
+    String? url;
+    final signal = ViduSignaling(
+      credential,
+      'live',
+      platform: ViduPlatform.intl,
+      connector: (u, _) async {
+        url = u;
+        return socket;
+      },
+    );
+    await signal.connect();
+    final uri = Uri.parse(url!);
+    expect(uri.scheme, 'wss');
+    expect(uri.host, 'api.vidu.com');
+    expect(uri.path, '/live/ws/live/connect');
+    expect(uri.queryParameters['live_id'], 'live');
+    await socket.source.close();
+    await signal.close();
+  });
   test('late socket is closed after a timed-out connection', () async {
     final pending = Completer<WebSocket>(), socket = SocketDouble();
     final signal = ViduSignaling(

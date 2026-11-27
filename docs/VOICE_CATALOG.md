@@ -2,10 +2,12 @@
 
 ## 当前目录
 
-小遇连接 `api.vidu.cn`，目录取自 Vidu 国内实时版页面：
+小遇默认连接国内环境 `api.vidu.cn`，目录取自 Vidu 国内实时版页面：
 https://platform.vidu.cn/vidu-stream/doc/voice-list
 
 2026-11-17 快照包含 Qwen 56 个、豆包国内 293 个。官网载荷的 `ali` 映射为 API `qwen_omni`，`doubao3` 映射为国内 `doubao`；`doubao2` 是海外目录，`async` 属于非实时产品，均不加入当前选择。官网页面代码也按站点语言/区域区分国内与海外目录；小遇切换界面语言不会更换 API 区域。
+
+构建时指定 `--dart-define=VIDU_PLATFORM=intl` 则使用国际环境 `api.vidu.com`，目录取自国际站同一页面的英文载荷 https://platform.vidu.com/vidu-stream/doc/voice-list ，2026-11-27 快照包含 Qwen 56 个（ID 与国内一致）和豆包海外 66 个（`doubao2`，API 供应商同为 `doubao`）。两个豆包目录有 2 个相同 ID，其余互不重叠；不属于当前环境的音色在创建收费会话前拒绝。平台是构建期选择，界面内没有切换入口。
 
 保留官方名称、voice_type、风格、完整语种和语种摘要。官方没有统一性别字段，不推测性别，不保留失效的“男声/女声/我的”筛选入口；弹窗沿用原半屏圆角样式、紫色胶囊分类和紧凑行列表，只展示音色名称与选择按钮；不显示搜索、ID、语种、风格、计数或说明文字。元数据保留在目录数据中。豆包左侧头像可点击试听/停止；千问使用默认图标，点击试听/停止。试听不创建 live。
 
@@ -38,6 +40,7 @@ https://platform.vidu.cn/vidu-stream/doc/s2-avatar/realtime/parameters
 - 创建后不能变更供应商，编辑角色只影响下一次通话。
 - Qwen 支持 `text_dialog`（type 102）；豆包国内版不支持，输入面板改为说明文字，快捷动作仍使用 type 101。不将文字聊天偷换成仅朗读文本。
 - 豆包国内版不支持通过 `session_update` 更改 `avatar.voice`，应用层拒绝该命令。Qwen 同供应商声音更新仍等待回执，不把接受配置当成已经听到新音色。
+- 国际环境的豆包支持 `text_dialog`，输入面板照常提供文字输入；国内版仍不支持。两个环境都不支持通话中更换豆包音色。依据为官方参数页的“Support Across Voice Models”能力表。
 - 当前请求不发送豆包会忽略的 `vad`、`llm` 参数；国内记忆参数继续使用既有配置。
 
 ## 更新方式
@@ -50,7 +53,9 @@ dart format lib/domain/voice_catalog_data.g.dart
 flutter test --no-pub test/domain/voice_catalog_test.dart
 ```
 
-生成器只读取无需鉴权的官方目录，校验字段、供应商和唯一性后生成常量。文件记录来源、快照日期及内容 SHA-256。离线复现可用 `--input /path/to/official.html --date YYYY-MM-DD`。目录结构改变会报错，保留原文件；不要手改生成文件。官方数量有变化时，需要审查新增/移除项后同步调整目录验收数量。
+生成器只读取无需鉴权的官方目录，校验字段、供应商和唯一性后生成常量。文件记录来源、快照日期及内容 SHA-256。离线复现可用 `--input /path/to/official.html --date YYYY-MM-DD`，此时须用 `--platform cn` 或 `--platform intl` 指定单一环境。目录结构改变会报错，保留原文件；不要手改生成文件。官方数量有变化时，需要审查新增/移除项后同步调整目录验收数量。
+
+生成器默认同时刷新国内和国际两个环境（`--platform all`）。国内写入 `lib/domain/voice_catalog_data.g.dart`，国际写入 `lib/domain/voice_catalog_intl_data.g.dart`，两者都通过 `part of 'voice_catalog.dart'` 挂载；用 `--platform intl` 可只刷新国际目录。国际目录的千问试听沿用 `ali_media.json` 中同一 ID 的地址，海外豆包只保留 `doubao_media.json` 中恰好同 ID 的媒体。
 
 ## 验证边界
 

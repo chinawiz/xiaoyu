@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../domain/call_ports.dart';
 import '../domain/models.dart';
+import '../domain/vidu_platform.dart';
 import '../domain/voice_catalog.dart';
 
 class _Attempt {
@@ -37,18 +38,20 @@ class CallCoordinator {
     required this.signalFactory,
     required this.rtcFactory,
     required this.microphonePermission,
+    ViduPlatform? platform,
     this.preparationTimeout = const Duration(seconds: 45),
     this.queryDelays = const [
       Duration(seconds: 1),
       Duration(seconds: 2),
       Duration(seconds: 4),
     ],
-  });
+  }) : platform = platform ?? buildPlatform;
   final LiveApi api;
   final CallPersistence store;
   final Signaling Function(Credential, String) signalFactory;
   final RtcSession Function() rtcFactory;
   final Future<bool> Function() microphonePermission;
+  final ViduPlatform platform;
   final Duration preparationTimeout;
   final List<Duration> queryDelays;
   final _changes = StreamController<CallSnapshot>.broadcast();
@@ -92,7 +95,7 @@ class CallCoordinator {
   Future<void> _prepare(_Attempt a) async {
     var persisted = false;
     try {
-      final body = buildSession(a.character, a.profileId);
+      final body = buildSession(a.character, a.profileId, platform: platform);
       if (a.character.credentialId != a.credential.id) {
         throw const AppFailure('wrongCredential');
       }
@@ -411,7 +414,8 @@ class CallCoordinator {
 
   Future<void> sendText(String text) async {
     final a = _interactive();
-    if (a.character.voiceProvider == VoiceProvider.doubao) {
+    if (a.character.voiceProvider == VoiceProvider.doubao &&
+        !platform.doubaoTextChat) {
       throw const AppFailure('textChatUnsupported');
     }
     if (text.trim().isEmpty || text.runes.length > 1000) {
@@ -475,7 +479,11 @@ class CallCoordinator {
     if (a.character.voiceProvider == VoiceProvider.doubao) {
       throw const AppFailure('voiceChangeUnsupported');
     }
-    if (!isCompatibleVoice(a.character.voiceProvider, voice)) {
+    if (!isCompatibleVoice(
+      a.character.voiceProvider,
+      voice,
+      platform: platform,
+    )) {
       throw const AppFailure('voiceInvalid');
     }
     if (a.voiceAck != null || a.voiceUnknown) {

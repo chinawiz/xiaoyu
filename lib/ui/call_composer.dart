@@ -48,7 +48,10 @@ class _CallComposerState extends ConsumerState<CallComposer> {
         Navigator.of(context).pop();
       }
     });
-    final textSupported = call.character?.voiceProvider != VoiceProvider.doubao;
+    final platform = ref.read(controllerProvider).platform;
+    final textSupported =
+        call.character?.voiceProvider != VoiceProvider.doubao ||
+        platform.doubaoTextChat;
     final actions = category.actions;
     final actionHeight = math.max(
       48.0,

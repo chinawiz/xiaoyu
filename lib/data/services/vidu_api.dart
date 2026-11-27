@@ -5,22 +5,27 @@ import 'dart:isolate';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../domain/models.dart';
 import '../../domain/call_ports.dart';
+import '../../domain/models.dart';
+import '../../domain/vidu_platform.dart';
 
 class ViduApi implements LiveApi {
-  ViduApi({Dio? client})
-    : _client =
+  ViduApi({Dio? client, ViduPlatform? platform})
+    : platform = platform ?? buildPlatform,
+      _client =
           client ??
           Dio(
             BaseOptions(
-              baseUrl: 'https://api.vidu.cn',
               connectTimeout: const Duration(seconds: 10),
               receiveTimeout: const Duration(seconds: 20),
               followRedirects: false,
             ),
-          );
+          ) {
+    // The environment decides the host, whatever base URL a client came with.
+    _client.options.baseUrl = 'https://${this.platform.apiHost}';
+  }
   final Dio _client;
+  final ViduPlatform platform;
   Future<Json> request(
     Credential c,
     String method,

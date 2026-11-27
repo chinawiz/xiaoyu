@@ -7,7 +7,6 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
-import 'harness/policy.dart';
 import 'harness/comparison.dart';
 import 'harness/skills.dart';
 import 'harness/retention.dart';
@@ -324,10 +323,64 @@ Future<void> showSkills({
   }
 }
 
+/// Runs one analyzer check of tool/harness/policy_check.dart and returns the
+/// JSON object it printed; null when the check produced none.
+Future<Map<String, dynamic>?> policyOutput(
+  String step,
+  List<String> arguments,
+) async {
+  final run = await command(step, 'dart', [
+    p.absolute('tool/harness/policy_check.dart'),
+    ...arguments,
+  ]);
+  return run['status'] == 'passed'
+      ? firstLineObject(File(run['log'] as String).readAsStringSync())
+      : null;
+}
+
+/// The first line of a command log as a JSON object. A log joins stdout with
+/// stderr, so only the leading line is trusted.
+Map<String, dynamic>? firstLineObject(String log) {
+  try {
+    final value = jsonDecode(log.split('\n').first);
+    return value is Map<String, dynamic> ? value : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Findings of the analyzer scan; null when it produced no result.
+Future<List<Map<String, dynamic>>?> policyScan() async {
+  final findings = (await policyOutput('policy-check', [
+    'policy',
+    root.path,
+  ]))?['findings'];
+  return findings is List ? findings.cast<Map<String, dynamic>>() : null;
+}
+
+/// Coverage and test execution evaluation; null when it produced no result.
+Future<Map<String, dynamic>?> testEvaluation(
+  String lcov,
+  String testLog,
+) async {
+  final output = await policyOutput('test-evaluation', [
+    'results',
+    root.path,
+    lcov,
+    testLog,
+  ]);
+  return output != null &&
+          output['coverage'] is Map &&
+          output['execution'] is Map
+      ? output
+      : null;
+}
+
 Future<void> check() async {
   final skillStatus = await currentSkillStatus();
   result('skill-routing', skillStatus['passed'] == true, skillStatus);
-  final findings = inspectProject(root, config);
+  final scan = await policyScan();
+  final findings = <Map<String, dynamic>>[...?scan];
   final task = activeTask();
   if (task != null) {
     final current = await snapshot();
@@ -341,11 +394,11 @@ Future<void> check() async {
           ].contains(f),
         ) &&
         !changed.contains('docs/DECISIONS.md')) {
-      findings.add((
-        file: 'docs/DECISIONS.md',
-        rule: 'change-justification',
-        message: 'Dependency or policy changes need sources, reasons and alternatives recorded',
-      ));
+      findings.add({
+        'file': 'docs/DECISIONS.md',
+        'rule': 'change-justification',
+        'message': 'Dependency or policy changes need sources, reasons and alternatives recorded',
+      });
     }
   }
 
@@ -364,10 +417,8 @@ Future<void> check() async {
   }
   result(
     'policy',
-    findings.isEmpty,
-    findings
-        .map((f) => {'file': f.file, 'rule': f.rule, 'message': f.message})
-        .toList(),
+    scan != null && findings.isEmpty,
+    scan == null ? {'reason': 'The policy scan produced no result'} : findings,
   );
   await command('format', 'dart', [
     'format',
@@ -388,22 +439,47 @@ Future<void> check() async {
     '--coverage',
     '--machine',
   ], timeout: configTimeout('check_tests'));
-  if (tests['status'] == 'passed' && coverage.existsSync()) {
-    final counts = coverageResult(
-      coverage.readAsStringSync(),
-      root,
-      Map<String, dynamic>.from(config['coverage'] as Map),
-    );
-    result('coverage', counts['passed'] == true, counts);
-    coverage.copySync(p.join(runDir.path, 'lcov.info'));
-    final log = File(tests['log'] as String).readAsStringSync();
-    final execution = executionResult(log, root, config);
-    result('test-execution', execution['passed'] == true, execution);
-  } else {
+  if (tests['status'] != 'passed' || !coverage.existsSync()) {
     result('coverage', false, {
       'reason': 'No coverage from a successful current test run',
     });
+    return;
   }
+  final evaluated = await testEvaluation(coverage.path, tests['log'] as String);
+  if (evaluated == null) {
+    result('coverage', false, {
+      'reason': 'The test results were not evaluated',
+    });
+    return;
+  }
+  final counts = Map<String, dynamic>.from(evaluated['coverage'] as Map);
+  result('coverage', counts['passed'] == true, counts);
+  coverage.copySync(p.join(runDir.path, 'lcov.info'));
+  final execution = Map<String, dynamic>.from(evaluated['execution'] as Map);
+  result('test-execution', execution['passed'] == true, execution);
+}
+
+/// Swift macro arguments of every module Xcode built for [target]. Recent Xcode
+/// releases name the product module directory with a `-t` suffix
+/// (permission_handler_apple-t.build), older ones without it.
+List<String> macroArguments(Directory target) {
+  if (!target.existsSync()) return const [];
+  final found = <String>[];
+  for (final module
+      in target.listSync(followLinks: false).whereType<Directory>()) {
+    final objects = Directory(p.join(module.path, 'Objects-normal/arm64'));
+    if (!objects.existsSync()) continue;
+    for (final f in objects.listSync().whereType<File>().where(
+      (f) => f.path.endsWith('common-args.resp'),
+    )) {
+      found.addAll(
+        RegExp(r'PERMISSION_(?:MICROPHONE|CAMERA|PHOTOS)=\d')
+            .allMatches(f.readAsStringSync())
+            .map((m) => m[0]!),
+      );
+    }
+  }
+  return found;
 }
 
 Future<void> build(String platform) async {
@@ -468,23 +544,16 @@ Future<void> build(String platform) async {
                 p.join(root.path, 'ios/Runner.xcworkspace')) {
           continue;
         }
-        final folder = Directory(
-          p.join(
-            d.path,
-            'Build/Intermediates.noindex/permission_handler_apple.build/Debug-iphoneos/permission_handler_apple.build/Objects-normal/arm64',
+        flags.addAll(
+          macroArguments(
+            Directory(
+              p.join(
+                d.path,
+                'Build/Intermediates.noindex/permission_handler_apple.build/Debug-iphoneos',
+              ),
+            ),
           ),
         );
-        if (folder.existsSync()) {
-          for (final f in folder.listSync().whereType<File>().where(
-            (f) => f.path.endsWith('common-args.resp'),
-          )) {
-            flags.addAll(
-              RegExp(r'PERMISSION_(?:MICROPHONE|CAMERA|PHOTOS)=\d')
-                  .allMatches(f.readAsStringSync())
-                  .map((m) => m[0]!),
-            );
-          }
-        }
       }
     }
     result(

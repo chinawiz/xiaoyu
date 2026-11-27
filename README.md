@@ -54,6 +54,8 @@ flutter run -d DEVICE_ID
 
 豆包国内版支持语音与快捷动作，暂不支持文字对话及通话中换音色。通话需保持 App 在前台。
 
+Vidu 国内平台与国际平台的账号和 API Key 不通用。默认构建连接国内平台；使用 [Vidu 国际版](https://platform.vidu.com/) 账号时，按[开发指南](docs/DEVELOPMENT.md)以 `--dart-define=VIDU_PLATFORM=intl` 构建，该构建下豆包海外版支持文字对话。
+
 当前处于内测阶段，组件版、知识库导入、记忆管理及 App 内声音克隆尚未开放，完整范围见[使用说明](docs/USAGE.md)。
 
 ## 详细文档

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/vidu_platform.dart';
 import 'package:xiaoyu/domain/voice_catalog.dart';
 
 void main() {
@@ -73,6 +74,57 @@ void main() {
       expect(voiceCatalogDigest, hasLength(64));
     },
   );
+
+  test('global realtime voices use the overseas Doubao catalog and shared Qwen samples', () {
+    final media = jsonDecode(
+      File('tool/voice_catalog/doubao_media.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final ali = jsonDecode(
+      File('tool/voice_catalog/ali_media.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final voices = voicesFor(ViduPlatform.intl);
+    expect(
+      voices.where((v) => v.provider == VoiceProvider.qwenOmni),
+      hasLength(56),
+    );
+    expect(
+      voices.where((v) => v.provider == VoiceProvider.doubao),
+      hasLength(66),
+    );
+    final ids = <String>{};
+    for (final voice in voices) {
+      expect(ids.add('${voice.provider.apiValue}:${voice.id}'), isTrue);
+      expect(voice.name, isNotEmpty);
+      expect(voice.languages, contains(voice.languageSummary));
+      final body = buildSession(
+        character.copyWith(voice: voice.id, voiceProvider: voice.provider),
+        'profile',
+        platform: ViduPlatform.intl,
+      );
+      expect(body['avatar']['voice'], voice.id);
+      if (voice.provider == VoiceProvider.qwenOmni) {
+        expect(
+          voice.trialUrl,
+          (ali[voice.id] as Map<String, dynamic>)['TrialURL'],
+        );
+        expect(voice.avatarUrl, isEmpty);
+      } else {
+        // Only media supplied for the exact overseas ID is kept; nothing is guessed.
+        final item = media[voice.id] as Map<String, dynamic>?;
+        expect(voice.trialUrl, item?['TrialURL'] ?? '');
+        expect(voice.avatarUrl, item?['Avatar'] ?? '');
+      }
+      if (voice.trialUrl.isNotEmpty) {
+        expect(Uri.parse(voice.trialUrl).scheme, 'https');
+      }
+    }
+    expect(intlVoiceCatalogDate, '2026-11-27');
+    expect(
+      intlVoiceCatalogSource,
+      'https://platform.vidu.com/vidu-stream/doc/voice-list',
+    );
+    expect(intlVoiceCatalogDigest, hasLength(64));
+  });
 
   test(
     'legacy saved roles retain Qwen, stable IDs and their original voice',

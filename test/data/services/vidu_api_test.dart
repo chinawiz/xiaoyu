@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/data/services/vidu_api.dart';
 import 'package:xiaoyu/data/services/official_catalog.dart';
 import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/vidu_platform.dart';
 
 import '../../support/offline.dart';
 
@@ -82,6 +83,7 @@ void main() {
       final requests = (client.httpClientAdapter as MemoryAdapter).requests;
       expect(requests.every((r) => r.method == 'GET'), isTrue);
       expect(requests.every((r) => r.followRedirects == false), isTrue);
+      expect(requests.map((r) => r.uri.host), everyElement('api.vidu.cn'));
       expect(requests.first.queryParameters['pager.pagesz'], 1);
       expect(requests.last.path, endsWith('a%2Fb'));
       expect(
@@ -158,4 +160,54 @@ void main() {
       ),
     );
   });
+  test('each environment sends the key only to its own API host', () async {
+    for (final (platform, host) in [
+      (ViduPlatform.cn, 'api.vidu.cn'),
+      (ViduPlatform.intl, 'api.vidu.com'),
+    ]) {
+      final client = offlineDio(
+        (_) => jsonBody({
+          'live': {'status': 'ended'},
+          'avatars': <Object?>[],
+        }),
+      );
+      final api = ViduApi(client: client, platform: platform);
+      addTearDown(api.dispose);
+      await api.check(credential);
+      await api.getLive(credential, 'live');
+      await api.createLive(credential, <String, dynamic>{});
+      final requests = (client.httpClientAdapter as MemoryAdapter).requests;
+      expect(requests.map((r) => r.uri.host), everyElement(host));
+      expect(requests.map((r) => r.uri.path), [
+        '/live/v1/avatars',
+        '/live/v1/lives/live',
+        '/live/s_avatar/realtime',
+      ]);
+      expect(
+        requests.every(
+          (r) => r.headers['Authorization'] == 'Token ${credential.key}',
+        ),
+        isTrue,
+      );
+    }
+  });
+  test(
+    'official catalog follows the environment without credentials',
+    () async {
+      for (final (platform, host) in [
+        (ViduPlatform.cn, 'service.vidu.cn'),
+        (ViduPlatform.intl, 'service.vidu.com'),
+      ]) {
+        final client = offlineDio((_) => jsonBody({'roles': <Object?>[]}));
+        final catalog = OfficialCatalog(client: client, platform: platform);
+        addTearDown(catalog.dispose);
+        expect(await catalog.load(), isEmpty);
+        final request =
+            (client.httpClientAdapter as MemoryAdapter).requests.single;
+        expect(request.uri.host, host);
+        expect(request.uri.path, '/live/v1/keeper/avatar/roles');
+        expect(request.headers.containsKey('Authorization'), isFalse);
+      }
+    },
+  );
 }

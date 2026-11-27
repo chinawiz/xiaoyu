@@ -4,10 +4,33 @@ import 'dart:convert';
 import 'package:yaml/yaml.dart';
 
 import '../../tool/harness/policy.dart';
+import '../../tool/harness/policy_check.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/harness.dart' as harness;
+
+/// A temporary project holding the files inspectProject and policyCheck read.
+Directory policyFixture() {
+  final dir = Directory.systemTemp.createTempSync('harness-policy-');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  for (final name in [
+    'harness.yaml',
+    'analysis_options.yaml',
+    'pubspec.yaml',
+    'lib/l10n/app_en.arb',
+    'lib/l10n/app_zh.arb',
+    'ios/Runner/Info.plist',
+    'ios/Runner/en.lproj/InfoPlist.strings',
+    'ios/Runner/zh-Hans.lproj/InfoPlist.strings',
+    'android/app/src/main/AndroidManifest.xml',
+  ]) {
+    final target = File('${dir.path}/$name');
+    target.parent.createSync(recursive: true);
+    File(name).copySync(target.path);
+  }
+  return dir;
+}
 
 void main() {
   for (final directive in [
@@ -193,22 +216,7 @@ void main() {
     );
   });
   test('local overrides, missing required tests and Pods are rejected', () {
-    final dir = Directory.systemTemp.createTempSync('harness-policy-');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    for (final name in [
-      'analysis_options.yaml',
-      'pubspec.yaml',
-      'lib/l10n/app_en.arb',
-      'lib/l10n/app_zh.arb',
-      'ios/Runner/Info.plist',
-      'ios/Runner/en.lproj/InfoPlist.strings',
-      'ios/Runner/zh-Hans.lproj/InfoPlist.strings',
-      'android/app/src/main/AndroidManifest.xml',
-    ]) {
-      final target = File('${dir.path}/$name');
-      target.parent.createSync(recursive: true);
-      File(name).copySync(target.path);
-    }
+    final dir = policyFixture();
     File('${dir.path}/pubspec.yaml').writeAsStringSync(
       '\ndependency_overrides:\n  permission_handler_apple:\n    path: third_party/permission_handler_apple\n',
       mode: FileMode.append,
@@ -250,5 +258,91 @@ void main() {
     });
     expect(result['passed'], isFalse);
     expect(result['missing'], contains('lib/domain/f.dart'));
+  });
+  test('policy_check reports the project scan and test results as JSON', () {
+    final dir = policyFixture();
+    File('${dir.path}/ios/Podfile').writeAsStringSync('platform : ios');
+    final config = jsonDecode(
+      jsonEncode(loadYaml(File('harness.yaml').readAsStringSync())),
+    ) as Map<String, dynamic>;
+    final reported =
+        jsonDecode(policyCheck(['policy', dir.path])) as Map<String, dynamic>;
+    expect(reported['findings'], [
+      for (final f in inspectProject(dir, config))
+        {'file': f.file, 'rule': f.rule, 'message': f.message},
+    ]);
+    expect(
+      (reported['findings'] as List).map((f) => (f as Map)['rule']),
+      containsAll(['native-stack', 'required-test']),
+    );
+
+    for (final name in ['lib/domain', 'lib/application', 'lib/data']) {
+      Directory('${dir.path}/$name').createSync(recursive: true);
+    }
+    File('${dir.path}/lib/domain/f.dart')
+        .writeAsStringSync('int value() => 1;');
+    final lcov = File('${dir.path}/lcov.info')
+      ..writeAsStringSync('SF:lib/domain/f.dart\nDA:1,3\nend_of_record\n');
+    final log = File('${dir.path}/tests.log')
+      ..writeAsStringSync('{"type":"done","success":true}\n');
+    final results = jsonDecode(
+      policyCheck(['results', dir.path, lcov.path, log.path]),
+    ) as Map<String, dynamic>;
+    expect((results['coverage'] as Map)['files'], {'lib/domain/f.dart': 100.0});
+    expect((results['coverage'] as Map)['passed'], isTrue);
+    expect((results['execution'] as Map)['completed'], isTrue);
+    expect((results['execution'] as Map)['passed'], isFalse);
+  });
+  test('policy_check rejects incomplete and unknown requests', () {
+    expect(() => policyCheck(['policy']), throwsA(isA<ArgumentError>()));
+    expect(
+      () => policyCheck(['results', Directory.current.path]),
+      throwsA(isA<ArgumentError>()),
+    );
+    expect(
+      () => policyCheck(['other', Directory.current.path]),
+      throwsA(isA<ArgumentError>()),
+    );
+  });
+  test('only the leading JSON object of a command log is trusted', () {
+    expect(harness.firstLineObject('{"findings":[]}\n\n'), {
+      'findings': <Object?>[],
+    });
+    expect(harness.firstLineObject('{"coverage":{}}\nwarning\n'), {
+      'coverage': <String, Object?>{},
+    });
+    expect(harness.firstLineObject('[]\n'), isNull);
+    expect(harness.firstLineObject('not json\n'), isNull);
+  });
+  test('macro arguments are read under either module directory name', () {
+    final dir = Directory.systemTemp.createTempSync('harness-xcode-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final target = Directory(
+      '${dir.path}/permission_handler_apple.build/Debug-iphoneos',
+    );
+    for (final module in [
+      'permission_handler_apple-t.build',
+      'permission_handler_apple.build',
+    ]) {
+      File('${target.path}/$module/Objects-normal/arm64/args-common-args.resp')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          "'-DPERMISSION_MICROPHONE=1' '-DPERMISSION_CAMERA=0' "
+          "'-DPERMISSION_PHOTOS=1' '-DSWIFT_PACKAGE=1'\n",
+        );
+    }
+    File(
+      '${target.path}/permission_handler_apple.build/Objects-normal/arm64/note',
+    ).writeAsStringSync('PERMISSION_CAMERA=1');
+    const flags = [
+      'PERMISSION_MICROPHONE=1',
+      'PERMISSION_CAMERA=0',
+      'PERMISSION_PHOTOS=1',
+    ];
+    expect(
+      harness.macroArguments(target),
+      unorderedEquals([...flags, ...flags]),
+    );
+    expect(harness.macroArguments(Directory('${dir.path}/missing')), isEmpty);
   });
 }
