@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../application/account_session.dart';
 import '../application/call_coordinator.dart';
+import '../application/update_gate.dart';
 import '../data/character_repository.dart';
 import '../data/local/call_store.dart';
 import '../data/local/repositories.dart';
@@ -13,6 +14,7 @@ import '../data/services/vidu_api.dart';
 import '../data/services/vidu_signaling.dart';
 import '../data/services/agora_rtc.dart';
 import '../data/services/hosted_api.dart';
+import '../data/services/app_version.dart';
 import '../data/services/official_catalog.dart';
 import '../data/services/microphone_permission.dart';
 import '../data/services/secure_login_store.dart';
@@ -32,6 +34,7 @@ class AppRuntime {
     HostedApi? hosted,
     FlutterSecureStorage? sessionStorage,
     DateTime Function()? now,
+    Future<String> Function()? currentVersion,
   }) : platform = platform ?? buildPlatform {
     characters = CharacterRepository(local, credentials, api);
     calls =
@@ -54,6 +57,10 @@ class AppRuntime {
       store: loginStore,
       now: now ?? DateTime.now,
     );
+    update = UpdateGate(
+      loadConfig: () => account.authorized(this.hosted.config),
+      currentVersion: currentVersion ?? appVersionFromPlatform,
+    );
   }
   final LocalRepository local;
   final CredentialRepository credentials;
@@ -63,6 +70,9 @@ class AppRuntime {
   late final LoginStore loginStore;
   late final HostedApi hosted;
   late final AccountSession account;
+
+  /// What this build's version may do, against the config the service sends.
+  late final UpdateGate update;
   final String profileId;
   final ViduPlatform platform;
   late final CharacterRepository characters;

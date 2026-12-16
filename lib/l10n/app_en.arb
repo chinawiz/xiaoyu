@@ -254,5 +254,23 @@
   },
   "quotaNote": "Calling time is granted by the Wenyan team. Buying more is not available yet.",
   "signOut": "Sign out",
-  "signOutHint": "Only this device signs out. Other devices stay signed in."
+  "signOutHint": "Only this device signs out. Other devices stay signed in.",
+  "updateRequiredTitle": "Update required",
+  "updateRequiredBody": "This build {current} is older than the required version {required}. Please update the app before using it.",
+  "@updateRequiredBody": {
+    "placeholders": {
+      "current": {"type": "String"},
+      "required": {"type": "String"}
+    }
+  },
+  "updateSuggestedTitle": "Update available",
+  "updateSuggestedBody": "This build {current} is below the suggested version {required}. Updating is recommended; you can keep using this build for now.",
+  "@updateSuggestedBody": {
+    "placeholders": {
+      "current": {"type": "String"},
+      "required": {"type": "String"}
+    }
+  },
+  "updateDismiss": "Got it",
+  "updateRecheck": "Check again"
 }

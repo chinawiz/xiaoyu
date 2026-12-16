@@ -762,4 +762,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get signOutHint => '只退出这台设备，其他设备上的登录不受影响。';
+
+  @override
+  String get updateRequiredTitle => '需要更新';
+
+  @override
+  String updateRequiredBody(String current, String required) {
+    return '当前版本 $current 低于必须升级的版本 $required，请更新后再使用。';
+  }
+
+  @override
+  String get updateSuggestedTitle => '建议更新';
+
+  @override
+  String updateSuggestedBody(String current, String required) {
+    return '当前版本 $current 低于建议升级的版本 $required，建议尽快更新；现在也可以继续使用。';
+  }
+
+  @override
+  String get updateDismiss => '知道了';
+
+  @override
+  String get updateRecheck => '重新检查';
 }

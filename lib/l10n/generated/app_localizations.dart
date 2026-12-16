@@ -930,6 +930,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only this device signs out. Other devices stay signed in.'**
   String get signOutHint;
+
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update required'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This build {current} is older than the required version {required}. Please update the app before using it.'**
+  String updateRequiredBody(String current, String required);
+
+  /// No description provided for @updateSuggestedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get updateSuggestedTitle;
+
+  /// No description provided for @updateSuggestedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This build {current} is below the suggested version {required}. Updating is recommended; you can keep using this build for now.'**
+  String updateSuggestedBody(String current, String required);
+
+  /// No description provided for @updateDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get updateDismiss;
+
+  /// No description provided for @updateRecheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get updateRecheck;
 }
 
 class _AppLocalizationsDelegate

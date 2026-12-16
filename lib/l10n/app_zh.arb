@@ -254,5 +254,23 @@
   },
   "quotaNote": "通话额度由运营发放，当前不开放购买。",
   "signOut": "退出登录",
-  "signOutHint": "只退出这台设备，其他设备上的登录不受影响。"
+  "signOutHint": "只退出这台设备，其他设备上的登录不受影响。",
+  "updateRequiredTitle": "需要更新",
+  "updateRequiredBody": "当前版本 {current} 低于必须升级的版本 {required}，请更新后再使用。",
+  "@updateRequiredBody": {
+    "placeholders": {
+      "current": {"type": "String"},
+      "required": {"type": "String"}
+    }
+  },
+  "updateSuggestedTitle": "建议更新",
+  "updateSuggestedBody": "当前版本 {current} 低于建议升级的版本 {required}，建议尽快更新；现在也可以继续使用。",
+  "@updateSuggestedBody": {
+    "placeholders": {
+      "current": {"type": "String"},
+      "required": {"type": "String"}
+    }
+  },
+  "updateDismiss": "知道了",
+  "updateRecheck": "重新检查"
 }

@@ -69,6 +69,7 @@ class Fixture {
     this.state = 'data',
     this.callsOverride,
     this.screenAwake,
+    this.currentVersion,
     this.historyCount = 1,
     this.previewAudio,
     this.apiOverride,
@@ -103,6 +104,11 @@ class Fixture {
   final ViduApi? apiOverride;
   final ViduPlatform? platform;
   final Future<void> Function(bool)? screenAwake;
+
+  /// The version the build under test reports of itself, instead of asking the
+  /// platform. Left alone, the platform is not there and the version gate
+  /// judges nobody.
+  final Future<String> Function()? currentVersion;
   final String locale;
   final int historyCount;
   final String state;
@@ -146,6 +152,7 @@ class Fixture {
       hosted: hosted,
       sessionStorage: secure,
       now: now,
+      currentVersion: currentVersion,
     );
     // Before the first frame, as the app does, so the first page is chosen with the
     // kept login in mind.

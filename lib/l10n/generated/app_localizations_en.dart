@@ -803,4 +803,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get signOutHint =>
       'Only this device signs out. Other devices stay signed in.';
+
+  @override
+  String get updateRequiredTitle => 'Update required';
+
+  @override
+  String updateRequiredBody(String current, String required) {
+    return 'This build $current is older than the required version $required. Please update the app before using it.';
+  }
+
+  @override
+  String get updateSuggestedTitle => 'Update available';
+
+  @override
+  String updateSuggestedBody(String current, String required) {
+    return 'This build $current is below the suggested version $required. Updating is recommended; you can keep using this build for now.';
+  }
+
+  @override
+  String get updateDismiss => 'Got it';
+
+  @override
+  String get updateRecheck => 'Check again';
 }

@@ -10,6 +10,7 @@ import '../presentation/account_providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../presentation/avatar_status_sync.dart';
 import '../ui/screens.dart';
+import '../ui/update_gate.dart';
 import '../ui/account_management.dart';
 import '../ui/core/design.dart';
 import '../ui/language.dart';
@@ -213,7 +214,9 @@ class _XiaoyuAppState extends ConsumerState<XiaoyuApp>
       theme: XiaoyuDesign.theme,
       builder: (context, child) => TooltipVisibility(
         visible: false,
-        child: child ?? const SizedBox.shrink(),
+        // Whatever the version gate demands of this build stands over the
+        // pages; when it demands nothing this is only the tooltip wrap.
+        child: UpdateGateOverlay(child: child),
       ),
     );
   }

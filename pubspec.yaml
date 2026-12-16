@@ -27,6 +27,9 @@ dependencies:
   liquid_glass_easy: 5.2.0
   cupertino_icons: ^1.0.8
   wakelock_plus: 1.8.2
+  # The version of this build, for the update gate (PRD UPD-01). Pinned to the
+  # version the tree already resolves to.
+  package_info_plus: 10.2.2
   material_ui: ^1.10.0
   cupertino_ui: ^1.1.6
   audioplayers: 6.8.1

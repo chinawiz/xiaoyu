@@ -29,8 +29,25 @@ class FakeHostedApi implements HostedApi {
   /// What `quota` answers: the account's balance.
   Quota balance = const Quota(availableSeconds: 0, frozenSeconds: 0);
 
+  /// What `config` answers: the service's settings, changeable between calls.
+  final configCalls = <String>[];
+  AppConfig configAnswer = const AppConfig(
+    minVersion: '0.0.0',
+    forceUpdateVersion: '0.0.0',
+    purchaseEnabled: false,
+    textChat: true,
+    voiceSwitchInCall: true,
+    maxCallSeconds: 3600,
+    minBalanceSeconds: 60,
+    maxCharacters: 5,
+  );
+
   /// What calls that need a token answer in order, one each. Once empty they succeed.
+  /// The config calls stand outside this queue; see [configFailure].
   final authorizedFailures = <Object>[];
+
+  /// What `config` answers with when it fails, once set.
+  Object? configFailure;
 
   /// While set, `refresh` waits for it before answering.
   Completer<HostedTokens>? refreshGate;
@@ -77,18 +94,13 @@ class FakeHostedApi implements HostedApi {
 
   @override
   Future<AppConfig> config(String accessToken) async {
+    configCalls.add(accessToken);
     authorizedCalls.add(accessToken);
-    if (authorizedFailures.isNotEmpty) throw authorizedFailures.removeAt(0);
-    return const AppConfig(
-      minVersion: '0.0.0',
-      forceUpdateVersion: '0.0.0',
-      purchaseEnabled: false,
-      textChat: true,
-      voiceSwitchInCall: true,
-      maxCallSeconds: 3600,
-      minBalanceSeconds: 60,
-      maxCharacters: 5,
-    );
+    // The gate asks for the config as soon as a login is open, so a queued
+    // answer meant for the quota an account page shows must not be spent on
+    // it. What a config call fails with is its own to say.
+    if (configFailure case final failure?) throw failure;
+    return configAnswer;
   }
 
   @override
