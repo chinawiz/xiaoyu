@@ -615,3 +615,64 @@ Character 在既有 config JSON 增加 voiceProvider，旧记录默认为 qwen_o
 - **这个任务里没做完、另作安排的**：配置下发（PRD UPD-01，用户决定单开任务）；换包名与品牌（等域名和包名定下来）；集成测试第 273 行对机器速度的依赖（修法与 `test/app/bootstrap_test.dart` 相同：等到初始化开始再断言，断言不变）。
 
 结办前的 `check`、双端构建与 Android 真机测试见 harness 报告。
+
+## 2026-12-16：集成测试启动图断言改为轮询等待，任务经用户授权结办
+
+`integration_test/offline_smoke_test.dart` 原先只 `pumpAndSettle`（等界面没有新帧）就断言 `initialize` 已开始（修前第 268、273 行），机器负载高时启动图还没加载完，断言得到 false：这正是上一条记录里 iOS 模拟器连续三次失败在第 273 行的直接原因。修法（用户拍板）与 `test/app/bootstrap_test.dart` 的 `waitForInitialization` 相同：每 100 毫秒轮询一次初始化是否已开始，最多 10 秒（`tester.runAsync` 真实时间延迟），之后再 `pumpAndSettle`；断言 `expect(initializationStarted, isTrue)` 一字未改。全文件只有这一处这种写法（`initializationStarted` 仅在第 274-288 行一处），没有其他位置要改。被测代码（`lib/`）零改动，`git diff` 只有该测试文件 +16/-1。
+
+验证：`dart analyze` 无问题；`check` 全过（报告 `build/harness/runs/1797406124002857`，含 format、analyze、generated 一致性、全部必测测试与覆盖率）；双端构建通过（`build/harness/runs/1797406387014636`）；Android 真机 Redmi K30 5G 上 harness device 流程跑 `integration_test/offline_smoke_test.dart` 两次通过——普通优先级一次（`build/harness/runs/1797405780552784`）、`taskpolicy -b` 把测试进程降到后台优先级再跑一次（`build/harness/runs/1797405939686653`），两次日志均为 "All tests passed!"。设备一项按任务指令取"Android 真机或 iOS 模拟器"其一，本任务用真机；`device.ios` 照实记未验证。
+
+结办依据：用户于 2026-12-16 授权（仅限本运行、仅限可核验验收全部通过的 ui 类任务）由助手写入结办时间。`finish` 门控对 ui 类任务结构性不可通过：`tool/harness.dart` 第 804-806 行把 `visualReview`、`glassRefraction`、`realVideoComposition` 写死为 unverified，第 865-866 行只在 `ready` 为真时写 `completedAt`，与 M2 结办记录所述一致。结办时的状态：`code`、`build.android`、`build.ios`、`device.android`、`skillLoading` 通过；`device.ios` 未验证；`visualReview`、`glassRefraction`、`realVideoComposition`、`mcpEvidence`、`skillApplication` 未验证。没有把任何一项记成超过实际的通过。改动留在工作副本，未 git commit。
+
+## 2026-12-16：版本门控的版本号来源与降级策略（UPD-01）
+
+实现 PRD UPD-01 的客户端版本门控时，需要拿到"当前构建的版本号"。决定用官方 `package_info_plus`（pubspec 固定 `10.2.2`，该版本本就是依赖树中的传递依赖；声明为直接依赖后，`pubspec.lock` 仅该包条目的依赖类别由 transitive 变为 "direct main"，解析结果不变——版本号 10.2.2 与 sha256 均未变，对照 `git diff pubspec.lock` 仅此一行）。
+
+依据：Flutter 构建时把 pubspec 的 `version: 0.1.0+1` 注入 iOS `CFBundleShortVersionString` 与 Android `versionName`，`PackageInfo.fromPlatform()` 读到的正是商店页面显示的同一个号，单一事实来源在 pubspec，不会与构建产物漂移。替代方案 `--dart-define` 构建注入被否：每个构建入口（本地、CI 的 Release 工作流）都得记得传参，漏传时版本号为空且门控会静默失效（fail-open 方向危险），而平台已有的版本号无需任何注入。`BuildNumber`（`+1` 后缀）不参与比较，按契约阈值只有三段式版本号。适配层 `lib/data/services/app_version.dart` 把"平台不回答"收敛为空字符串（不可读的版本不设门），`UpdateGate` 只捕 `AppFailure`（`lib/application/update_gate.dart` 的 `_refresh`）。
+
+降级策略（均有测试）：当前版本号或阈值解析失败 → 不设门（`test/domain/version_gate_test.dart`）；config 拉取失败 → 状态维持原样不阻断（PRD §21"后端不可达提示网络"，`test/application/update_gate_test.dart`）；强制升级页只显示两个版本号与"重新检查"，不伪造下载入口（契约 `AppConfig.app` 只有 `min_version`/`force_update_version`，无商店地址字段，`contracts/openapi.yaml` 第 356-374 行）。阈值全部来自服务端 config，客户端未写死任何升级策略；`0.0.0` 依契约表示"暂不限制"，由比较语义自然得出，无需特判。
+
+验证：全量 `flutter test` 929 通过（新增 39 项：`test/domain/version_gate_test.dart`、`test/application/update_gate_test.dart`、`test/data/services/app_version_test.dart`、`test/ui/update_gate_test.dart` 合计 39，其中 domain 22、application 12、data 2、ui 3；先写测试确认红——实现缺失时三个文件编译失败——再实现到绿）；`flutter gen-l10n` 通过；`dart analyze` 无问题。
+
+## 2026-12-16：UPD-01 版本门控任务结办记录（ui 类门控结构性不可通过，经本运行用户授权）
+
+任务"实现配置下发的客户端版本门控（UPD-01）"（harness kind logic，开始于 2026-12-16T07:42:59Z）的可核验验收全部通过：39 项新测试先红后绿（实现缺失时 test/domain/version_gate_test.dart、test/application/update_gate_test.dart、test/ui/update_gate_test.dart 三文件编译失败为红；实现后全绿，连同 test/data/services/app_version_test.dart 合计 39 项），全量 `flutter test` 929 项通过，`flutter gen-l10n` 通过，`dart analyze` 无告警。证据（终版源码树上各跑一轮全过；文本随记录更新，最新一轮以 `build/harness/summary.json` 与最新 runs 报告为准）：`check` 全过（含 format、analyze、generated 一致性、测试与覆盖率；首轮 skill-routing 因改动范围扩大未重载技能而失败，按仓库规则重跑 `skills --load` 后全过），其中一轮报告 `build/harness/runs/1797410247149547`；双平台 `build` 全过，其中一轮 `build/harness/runs/1797410434897234`；harness device 流程在 Redmi K30 5G 真机（其中一轮 `build/harness/runs/1797410504495482`）与 iPhone 18 Pro 模拟器 iOS 27.2（其中一轮 `build/harness/runs/1797410617037699`，约 4 分钟完整离线流程、24 张截图）均通过，`device.ios` 的证据是模拟器，照 harness 实际记录，不夸大为真机。
+
+`finish` 门控对本任务结构性不可通过：`tool/harness.dart` 第 803-806 行把 `visualReview`、`glassRefraction`、`realVideoComposition` 在改动含 `lib/ui/` 时写死为 unverified，第 865-866 行只在 `ready` 为真时写 `completedAt`。最终状态：`code`、`build.android`、`build.ios`、`device.android`、`device.ios`、`skillLoading` 通过；`visualReview`、`glassRefraction`、`realVideoComposition`、`mcpEvidence`、`skillApplication` unverified。没有把任何一项记成超过实际的通过。
+
+结办依据：本运行内用户已授权（dwfq-efd9c3dc-1 答复，要点"授权结办"）——对可核验验收已全部通过、只剩门控写死为 unverified 项的 ui 类任务，由子代理写入 completedAt 结办，状态照实记录。待办照实保留：`visualReview` 保持 unverified——新增的升级阻断页与可关闭升级提示尚未经用户视觉审查，模拟器截图仅助手过目，不算用户审查；用户下次查看界面时可对照 `build/harness/device-screenshots/` 的最新截图。改动留在工作副本，未 git commit。
+
+## 2026-12-16：注销账号被后端契约缺口阻塞（AUTH-10 暂缓，不伪造接口调用）
+
+背景：PRD 把"注销账号"列为 P0（§4 第 99 行"退出与注销"、§7 AUTH-10 第 189 行"应用内提供注销账号并删除数据"、§10 SYNC-03 第 237 行、§11 SAFE-08 第 253 行、验收标准第 537、547 行），§22.3 第 505 行的接口映射也写着 `DELETE /me`（注销）。实现前复核契约发现该端点不存在，决定暂缓客户端实现并如实记录，不在生产代码伪造接口调用，也不单方面往契约里加端点。
+
+证据（2026-12-16 复核，全部当场读过）：
+
+- `contracts/openapi.yaml` 全部路径恰好 7 个（第 22、51、87、126、151、168、186 行）：`/v1/auth/codes`、`/v1/auth/tokens`、`/v1/auth/refresh`、`/v1/auth/sessions/{id}`、`/v1/me`、`/v1/config`、`/v1/quota`。没有任何"删除账号"路径。
+- 唯一的账号域 DELETE 是 `/v1/auth/sessions/{id}` 的 `signOut`（第 128-129 行），其描述（第 131-133 行）是"结束当前设备上的一次登录……其他设备上的登录不受影响"——这是退出登录（单会话登出），不删除账号与数据，不是注销。
+- `/v1/me` 只有 `GET / getAccount`（第 151-167 行）。PRD §22.3 期望的 `PATCH /me`、`DELETE /me` 都不在契约里。
+- 在 `contracts/openapi.yaml`、`packages/wenyan_api`（生成的接口客户端）与 `lib/` 全文检索 `deleteAccount`、`注销`、`delete_account`、`deactivate`，均无结果（含生成文件）。客户端不存在可调用的注销接口。
+
+必要性：契约副本与后端仓库 `wenyan-server` 逐字节相同（见 2026-12-14"接口客户端按后端契约生成"一条），后端不在本仓库；客户端单方面加端点既造成契约漂移，调用也必然失败。伪造调用更不可接受：用户会以为账号与数据已永久删除，实际后端账号仍在，与 AUTH-10"注销前明确确认范围"的承诺直接冲突。所以客户端能做的只有退出登录（signOut 已实现），注销必须等后端。
+
+替代方案（已否决）：
+
+- 在契约里补 `DELETE /me` 再生成客户端。否决：契约的事实来源是后端，客户端仓库单方面改契约等于编造不存在的服务能力。
+- 复用 `signOut` 冒充注销。否决：语义是会话登出，账号与云端数据不受影响，冒充会让用户数据暴露在被期待已删除的账号下。
+- 先做 UI 骨架调用一个假端口。否决：为不可达的后端能力引入死代码与假成功路径，比没有入口更危险；等端点落地后按现有分层接入即可（见下）。
+
+后续接入路径（后端补端点后）：`contracts/openapi.yaml` 更新 → `dart tool/api_client.dart` 重新生成 `packages/wenyan_api` → `HostedClient` 适配层加注销方法（沿用现有令牌连接管理）→ application 控制器发起命令并在成功后清本地会话回登录页（沿用 AUTH-07 刷新被拒即清登录的既有路径）→ 账号管理页加危险区入口与短确认弹窗（玻璃按钮与短确认弹窗用 `liquid_glass_easy` 公开 API，其余组件用 Flutter 自带）→ 文案进 `app_zh.arb`/`app_en.arb` 后 `flutter gen-l10n`。
+
+影响：PRD"当前阶段"状态行已注明该阻塞；AUTH-10、SYNC-03、SAFE-08 的验收在端点落地前无法完成，属外部依赖，不是客户端实现缺陷。本次只改 `docs/DECISIONS.md` 与 `docs/PRD.md` 两个文档，无生产代码改动。
+
+验证：以上契约与 PRD 行号均为本条记录当日当场读取与检索的结果；文档任务无代码、无测试门控，以 `dart run tool/harness.dart check` 通过为准。
+
+## 2026-12-16：版本门控竞态与解析健壮性的复审修复（UPD-01 后续）
+
+独立复审第 1 轮对 UPD-01 实现提出三处问题，逐条修复如下。
+
+- **reset 后晚到 config 响应套上旧账号裁决（`lib/application/update_gate.dart`）。** 原实现里 `refresh()` 把在途检查的完成回调写成无条件 `_checking = null`，`_refresh` 完成时也无条件 `_set(next)`：登出瞬间 config 还在途时，晚到响应会给已清空的状态（或刚登录的新账号）套上一个账号的裁决，且旧检查的完成回调会把新检查的"在途"槽提前清空，破坏"并发 check 只拉一次 config"的去重。修复：给门控加登录世代计数（`_logins`），检查在创建时记下自己的世代，`reset()` 让世代加一并清空在途槽，响应落地时世代不符即丢弃；完成回调改为仅当在途槽仍持有本检查这个 future 时才清空。新增两条回归测试（晚到响应不落状态、旧检查不占用新检查的去重槽且新登录以自己的答案为准），修前红（晚到响应把 forced 裁决套回清空状态）、修后绿。
+- **超大数字段解析溢出抛异常（`lib/domain/version_gate.dart`）。** 原实现 `tryParseVersion` 对 `"999999999999999999999999"` 这类段在 `int.parse` 处抛 FormatException（超出 64 位整数），与自身"读不了的版本返回 null、读不了的阈值不设门"的 fail-open 契约矛盾，且 `updateVerdict` 不捕获，异常会以未处理异步错误漏到 `unawaited(gate.refresh())` 与"重新检查"按钮。修复：段内改用 `int.tryParse`，溢出与不可读同样返回 null。新增回归测试（`tryParseVersion` 溢出返回 null；阈值溢出与当前版本溢出均不设门；`compareVersions` 对溢出段仍按其自身契约抛 FormatException），修前红（复现 `FormatException: Positive input exceeds the limit of integer`，`lib/domain/version_gate.dart:24`）、修后绿。
+- **决策条目与 `pubspec.lock` 实际变化相抵（本文档上一条 UPD-01 记录）。** 原文写"`pubspec.lock` 无扰动"，而该任务实际把它从 transitive 改为 direct main。按复审建议改述为"仅依赖类别由 transitive 变为 'direct main'，解析结果不变"；对照依据：`git diff pubspec.lock` 全部变化恰为该一行，版本号 10.2.2 与 sha256 未变。
+
+验证（本轮当场执行）：`flutter test test/application/update_gate_test.dart test/domain/version_gate_test.dart` 先红后绿（终态 40 项全过，新增 6 项：命名用例 5 条与 compareVersions 坏值循环加溢出串一条）；全量 `flutter test` 935 项通过；`dart run tool/harness.dart check` 结果见本轮任务报告。改动留在工作副本，未 git commit。
