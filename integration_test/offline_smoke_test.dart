@@ -51,6 +51,21 @@ class _OfflineLiveApi extends fake.FakeApi {
   }
 }
 
+/// Lets the artwork finish loading in real time, however slow the machine is,
+/// before the test goes on. [started] tells whether initialization has begun.
+/// Same approach as `waitForInitialization` in test/app/bootstrap_test.dart.
+Future<void> waitForInitialization(
+  WidgetTester tester,
+  bool Function() started,
+) async {
+  for (var attempt = 0; attempt < 100 && !started(); attempt++) {
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -265,7 +280,7 @@ void main() {
           },
         ),
       );
-      await tester.pumpAndSettle();
+      await waitForInitialization(tester, () => initializationStarted);
       if (Platform.isAndroid) {
         await binding.convertFlutterSurfaceToImage();
         await tester.pump();
