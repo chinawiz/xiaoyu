@@ -5,9 +5,12 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../app/locale_controller.dart';
 import '../domain/models.dart';
 import '../domain/official_character.dart';
+import '../presentation/account_providers.dart';
 import '../presentation/controllers.dart';
+import '../presentation/quota.dart';
 import 'core/design.dart';
 import 'core/widgets.dart';
 import 'core/portrait_tile.dart';
@@ -354,32 +357,37 @@ class _CharacterCard extends ConsumerWidget {
   const _CharacterCard(this.character);
   final Character character;
 
-  Future<void> _chat(BuildContext context, WidgetRef ref) =>
-      guarded(context, () async {
-        final controller = ref.read(controllerProvider);
-        if (controller.calls.snapshot.active) {
-          unawaited(context.push('/call'));
-          return;
-        }
-        if (!controller.hasCredential) {
-          unawaited(context.push('/account'));
-          return;
-        }
-        if (!character.ready) {
-          unawaited(context.push('/edit/${character.id}'));
-          return;
-        }
-        if (!await confirm(
-          context,
-          context.s.callCostTitle,
-          context.s.callCostBody,
-        )) {
-          return;
-        }
-        if (!context.mounted) return;
-        unawaited(controller.start(character));
+  Future<void> _chat(BuildContext context, WidgetRef ref) => guarded(
+    context,
+    () async {
+      final controller = ref.read(controllerProvider);
+      if (controller.calls.snapshot.active) {
         unawaited(context.push('/call'));
-      });
+        return;
+      }
+      // Calls still reach the platform with a key of the user's own, which this
+      // version has no way to enter; the service makes them available later. Until
+      // then there is nothing to start a call with.
+      if (!controller.hasCredential) {
+        notice(context, context.s.error('missingKey'));
+        return;
+      }
+      if (!character.ready) {
+        unawaited(context.push('/edit/${character.id}'));
+        return;
+      }
+      if (!await confirm(
+        context,
+        context.s.callCostTitle,
+        context.s.callCostBody,
+      )) {
+        return;
+      }
+      if (!context.mounted) return;
+      unawaited(controller.start(character));
+      unawaited(context.push('/call'));
+    },
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => PortraitTile(
@@ -415,9 +423,25 @@ class _CharacterCard extends ConsumerWidget {
   );
 }
 
-final _nicknameProvider = FutureProvider(
-  (ref) => ref.watch(controllerProvider).nickname(),
-);
+/// The way in to the account from Me, saying how much calling time is left. It says
+/// nothing until the service has answered: a number is never made up here.
+class _AccountEntry extends ConsumerWidget {
+  const _AccountEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final seconds = shownSeconds(ref.watch(quotaProvider));
+    return AppEntry(
+      key: const Key('me-account'),
+      label: context.s.accountManagement,
+      leading: const Icon(Icons.person_outline),
+      note: seconds == null
+          ? null
+          : context.s.remainingMinutes(minutesShown(seconds)),
+      onTap: () => context.push('/account'),
+    );
+  }
+}
 
 class MePanel extends ConsumerWidget {
   const MePanel({super.key});
@@ -436,25 +460,11 @@ class MePanel extends ConsumerWidget {
             onPressed: () => context.push('/settings'),
           ),
         ),
-        Center(
-          child: SizedBox(
-            width: 88,
-            height: 88,
-            child: AppSurface(
-              accent: true,
-              radius: 999,
-              child: const Center(
-                child: Text(
-                  '遇',
-                  style: TextStyle(fontSize: 28, color: XiaoyuDesign.lavender),
-                ),
-              ),
-            ),
-          ),
-        ),
+        const Center(child: BrandAvatar()),
         gap(12),
         Text(
-          ref.watch(_nicknameProvider).value ?? s.localProfile,
+          // The account of the login. Behind the sign-in page there always is one.
+          ref.watch(accountStateProvider).account?.name ?? '',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge,
         ),
@@ -464,6 +474,8 @@ class MePanel extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(color: XiaoyuDesign.muted),
         ),
+        gap(24),
+        const _AccountEntry(),
         gap(24),
         Row(
           children: [
@@ -531,18 +543,27 @@ class SettingsScreen extends ConsumerWidget {
     title: context.s.settings,
     body: PageBody(
       children: [
+        // The account is reached from Me, and needs a login. This page does not, so
+        // it offers nothing that does.
         AppSurface(
           padding: EdgeInsets.zero,
-          child: ListTile(
-            title: Text(context.s.account),
-            leading: const Icon(Icons.key_outlined, size: 22),
-            trailing: const Icon(Icons.chevron_right),
-            subtitle: Text(
-              ref.watch(controllerProvider).hasCredential
-                  ? context.s.keyConfigured
-                  : context.s.keyMissing,
-            ),
-            onTap: () => context.push('/account'),
+          child: Column(
+            children: [
+              // Reached without a login too: the words should be right before the
+              // sign-in page has to be read.
+              ListTile(
+                key: const Key('settings-language'),
+                leading: const Icon(Icons.translate, size: 22),
+                title: Text(context.s.language),
+                subtitle: Text(
+                  context.s.languageName(
+                    ref.watch(localeControllerProvider).name,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/language'),
+              ),
+            ],
           ),
         ),
         section(context, context.s.privacy),

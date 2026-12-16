@@ -39,6 +39,9 @@ ResponseBody jsonBody(Object value, [int status = 200]) =>
 
 class MemorySecure extends FlutterSecureStorage {
   final values = <String, String>{};
+
+  /// Every key asked for, in order.
+  final reads = <String>[];
   @override
   Future<String?> read({
     required String key,
@@ -48,7 +51,11 @@ class MemorySecure extends FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) async => values[key];
+  }) async {
+    reads.add(key);
+    return values[key];
+  }
+
   @override
   Future<void> write({
     required String key,

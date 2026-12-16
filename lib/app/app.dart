@@ -4,24 +4,45 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/language.dart';
 import '../domain/models.dart';
+import '../presentation/account_providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../presentation/avatar_status_sync.dart';
 import '../ui/screens.dart';
+import '../ui/account_management.dart';
 import '../ui/core/design.dart';
+import '../ui/language.dart';
+import '../ui/sign_in.dart';
+import 'locale_controller.dart';
+import 'route_guard.dart';
 import 'runtime.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
+    redirect: (_, state) => guardPath(
+      state.uri.path,
+      signedIn: ref.read(accountSessionProvider).state.signedIn,
+    ),
+    // Look again at where the app may be whenever the login changes.
+    refreshListenable: ref.watch(loginChangesProvider),
     routes: [
       GoRoute(path: '/', pageBuilder: (_, s) => _page(s, const HomeScreen())),
       GoRoute(
         path: '/account',
-        pageBuilder: (_, s) => _page(s, const AccountScreen()),
+        pageBuilder: (_, s) => _page(s, const AccountManagementScreen()),
       ),
       GoRoute(
         path: '/settings',
         pageBuilder: (_, s) => _page(s, const SettingsScreen()),
+      ),
+      GoRoute(
+        path: '/language',
+        pageBuilder: (_, s) => _page(s, const LanguageScreen()),
+      ),
+      GoRoute(
+        path: '/login',
+        pageBuilder: (_, s) => _page(s, const SignInScreen()),
       ),
       GoRoute(
         path: '/edit/:id',
@@ -48,7 +69,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 // Use the SDK page explicitly: go_router's automatic app detection uses
-// material_ui, while Xiaoyu uses Flutter's MaterialApp. SDK transitions provide
+// material_ui, while Wenyan uses Flutter's MaterialApp. SDK transitions provide
 // interactive iOS edge navigation and the Android platform transition.
 MaterialPage<void> _page(GoRouterState state, Widget child) =>
     MaterialPage<void>(
@@ -58,13 +79,12 @@ MaterialPage<void> _page(GoRouterState state, Widget child) =>
       child: child,
     );
 
-Locale resolveLocale(List<Locale>? locales) {
-  for (final locale in locales ?? <Locale>[]) {
-    if (locale.languageCode == 'zh') return const Locale('zh');
-    if (locale.languageCode == 'en') return const Locale('en');
-  }
-  return const Locale('en');
-}
+/// The words to show while the interface follows the device.
+Locale followDevice(List<Locale>? locales) => Locale(
+  resolveLanguage(LanguagePreference.system, [
+    for (final locale in locales ?? const <Locale>[]) locale.toLanguageTag(),
+  ]),
+);
 
 class XiaoyuApp extends ConsumerStatefulWidget {
   const XiaoyuApp({super.key});
@@ -181,7 +201,13 @@ class _XiaoyuAppState extends ConsumerState<XiaoyuApp>
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       debugShowCheckedModeBanner: false,
       routerConfig: ref.watch(routerProvider),
-      localeListResolutionCallback: (locales, _) => resolveLocale(locales),
+      // Only following the device leaves the choice to the line below.
+      locale: switch (ref.watch(localeControllerProvider)) {
+        LanguagePreference.system => null,
+        LanguagePreference.zh => const Locale('zh'),
+        LanguagePreference.en => const Locale('en'),
+      },
+      localeListResolutionCallback: (locales, _) => followDevice(locales),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: XiaoyuDesign.theme,

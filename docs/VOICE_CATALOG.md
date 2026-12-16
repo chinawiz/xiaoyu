@@ -2,10 +2,10 @@
 
 ## 当前目录
 
-小遇默认连接国内环境 `api.vidu.cn`，目录取自 Vidu 国内实时版页面：
+温言默认连接国内环境 `api.vidu.cn`，目录取自 Vidu 国内实时版页面：
 https://platform.vidu.cn/vidu-stream/doc/voice-list
 
-2026-11-17 快照包含 Qwen 56 个、豆包国内 293 个。官网载荷的 `ali` 映射为 API `qwen_omni`，`doubao3` 映射为国内 `doubao`；`doubao2` 是海外目录，`async` 属于非实时产品，均不加入当前选择。官网页面代码也按站点语言/区域区分国内与海外目录；小遇切换界面语言不会更换 API 区域。
+2026-11-17 快照包含 Qwen 56 个、豆包国内 293 个。官网载荷的 `ali` 映射为 API `qwen_omni`，`doubao3` 映射为国内 `doubao`；`doubao2` 是海外目录，`async` 属于非实时产品，均不加入当前选择。官网页面代码也按站点语言/区域区分国内与海外目录；温言切换界面语言不会更换 API 区域。
 
 构建时指定 `--dart-define=VIDU_PLATFORM=intl` 则使用国际环境 `api.vidu.com`，目录取自国际站同一页面的英文载荷 https://platform.vidu.com/vidu-stream/doc/voice-list ，2026-11-27 快照包含 Qwen 56 个（ID 与国内一致）和豆包海外 66 个（`doubao2`，API 供应商同为 `doubao`）。两个豆包目录有 2 个相同 ID，其余互不重叠；不属于当前环境的音色在创建收费会话前拒绝。平台是构建期选择，界面内没有切换入口。
 

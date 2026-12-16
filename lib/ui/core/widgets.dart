@@ -339,6 +339,29 @@ class PageBody extends StatelessWidget {
   );
 }
 
+/// The brand's own face, shown for whoever is signed in until they have one of
+/// their own.
+class BrandAvatar extends StatelessWidget {
+  const BrandAvatar({super.key, this.size = 88});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: AppSurface(
+      accent: true,
+      radius: 999,
+      child: Center(
+        child: Text(
+          '遇',
+          style: TextStyle(fontSize: size / 3.2, color: XiaoyuDesign.lavender),
+        ),
+      ),
+    ),
+  );
+}
+
 Widget gap([double height = 16]) => SizedBox(height: height);
 Widget section(BuildContext context, String title) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 20),

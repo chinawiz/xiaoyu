@@ -1,12 +1,23 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xiaoyu/domain/hosted_account.dart';
+import 'package:xiaoyu/domain/hosted_ports.dart';
 import 'package:xiaoyu/domain/models.dart';
 
+import '../support/fake_hosted_api.dart';
 import '../support/fixture.dart';
 import '../support/fonts.dart';
 
 import 'package:xiaoyu/app/app.dart';
+
+/// The account every page shows: made up, like the rest of the fixed material.
+const shownAccount = Account(
+  id: 'user-1',
+  email: 'ada@example.com',
+  nickname: '岛屿来信',
+);
+const shownBalance = Quota(availableSeconds: 5400, frozenSeconds: 60);
 
 void main() {
   setUpAll(loadGoldenFont);
@@ -15,6 +26,9 @@ void main() {
     'home_scrolled': '/',
     'home_menu': '/',
     'me': '/',
+    'login': '/login',
+    'language': '/language',
+    'account': '/account',
     'history': '/history',
     'editor': '/edit/fixture-character',
     'voices': '/',
@@ -38,6 +52,9 @@ void main() {
         });
         final fixture = Fixture(
           historyCount: page == 'me' || page == 'history' ? 4 : 1,
+          signedIn: page != 'login',
+          account: shownAccount,
+          hosted: FakeHostedApi()..balance = shownBalance,
           phase: page == 'connecting'
               ? CallPhase.creating
               : page.startsWith('call')
@@ -93,7 +110,14 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       });
     }
-    for (final page in ['editor', 'call', 'call_composer', 'call_food']) {
+    for (final page in [
+      'editor',
+      'call',
+      'call_composer',
+      'call_food',
+      'login',
+      'account',
+    ]) {
       testWidgets('golden small large text $platform $page', (tester) async {
         debugDefaultTargetPlatformOverride = platform;
         tester.view.devicePixelRatio = 1;
@@ -107,13 +131,21 @@ void main() {
           debugDefaultTargetPlatformOverride = null;
         });
         final fixture = Fixture(
+          signedIn: page != 'login',
+          account: shownAccount,
+          hosted: FakeHostedApi()..balance = shownBalance,
           phase: page.startsWith('call') ? CallPhase.connected : CallPhase.idle,
         );
         await fixture.open();
         addTearDown(fixture.close);
         await fixture.pump(
           tester,
-          route: page == 'editor' ? '/edit/fixture-character' : '/call',
+          route: switch (page) {
+            'editor' => '/edit/fixture-character',
+            'login' => '/login',
+            'account' => '/account',
+            _ => '/call',
+          },
         );
         await tester.pumpAndSettle();
         if (page == 'call_composer' || page == 'call_food') {

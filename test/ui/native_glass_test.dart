@@ -72,7 +72,7 @@ void main() {
     });
   }
 
-  testWidgets('Me exposes account settings only through Settings', (
+  testWidgets('Me leads to the account; Settings keeps to what needs no login', (
     tester,
   ) async {
     final fixture = Fixture();
@@ -81,17 +81,19 @@ void main() {
     await fixture.pump(tester);
     await tester.tap(find.byKey(const Key('tab-1')).hitTestable());
     await tester.pumpAndSettle();
+    // Since V2 the account is reached from Me (PRD: 我的 has the account entry).
+    expect(find.byKey(const Key('me-account')), findsOneWidget);
     expect(find.text('账号设置'), findsNothing);
     await tester.tap(
       find.byWidgetPredicate((w) => w is AppIconButton && w.label == '设置'),
     );
     await tester.pumpAndSettle();
-    expect(find.text('账号设置'), findsOneWidget);
-    expect(find.text('语言'), findsNothing);
-    expect(find.text('English'), findsNothing);
-    await tester.tap(find.text('账号设置'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('account-save')), findsOneWidget);
+    // Since V2 the language is chosen here (PRD L10N-02), with its current value.
+    expect(find.text('语言'), findsOneWidget);
+    expect(find.text('简体中文'), findsOneWidget);
+    // The account needs a login; this page does not.
+    expect(find.text('账号设置'), findsNothing);
+    expect(find.text('账号管理'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -136,39 +138,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final ready in [false, true]) {
-    testWidgets(
-      'home chat routes to ${ready ? 'account' : 'editor'} when setup is missing',
-      (tester) async {
-        final fixture = Fixture();
-        await fixture.open();
-        addTearDown(fixture.close);
-        if (!ready) {
-          await fixture.app.credentials.save(
-            'offline-only',
-            remember: false,
-            sameAccount: false,
-          );
-          await fixture.app.local.saveCharacter(
-            companion.copyWith(assetStatus: 'draft'),
-          );
-        }
-        await fixture.pump(tester);
-        await tester.tap(find.byKey(Key('character-image-${companion.id}')));
-        await tester.pumpAndSettle();
-        expect(
-          fixture.container
-              .read(routerProvider)
-              .routerDelegate
-              .currentConfiguration
-              .last
-              .matchedLocation,
-          ready ? '/account' : '/edit/${companion.id}',
-        );
-        await tester.pumpWidget(const SizedBox());
-      },
-    );
-  }
+  testWidgets(
+    'home chat routes to the editor when the character is not ready',
+    (tester) async {
+      final fixture = Fixture();
+      await fixture.open();
+      addTearDown(fixture.close);
+      await fixture.app.credentials.save(
+        'offline-only',
+        remember: false,
+        sameAccount: false,
+      );
+      await fixture.app.local.saveCharacter(
+        companion.copyWith(assetStatus: 'draft'),
+      );
+      await fixture.pump(tester);
+      await tester.tap(find.byKey(Key('character-image-${companion.id}')));
+      await tester.pumpAndSettle();
+      expect(
+        fixture.container.read(routerProvider).state.uri.path,
+        '/edit/${companion.id}',
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('home chat confirms once, starts directly and hangs up to home', (
     tester,
@@ -287,7 +280,8 @@ void main() {
           .selectedIndex,
       1,
     );
-    expect(find.text('本地个人资料'), findsOneWidget);
+    // Me is named after the account that is signed in.
+    expect(find.text('ada@example.com'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

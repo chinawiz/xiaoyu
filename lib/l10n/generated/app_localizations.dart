@@ -112,7 +112,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
-  /// **'Xiaoyu'**
+  /// **'Wenyan'**
   String get appName;
 
   /// No description provided for @home.
@@ -157,17 +157,23 @@ abstract class AppLocalizations {
   /// **'Start with a portrait and a personality.'**
   String get noCharacters;
 
-  /// No description provided for @account.
-  ///
-  /// In en, this message translates to:
-  /// **'Account settings'**
-  String get account;
-
   /// No description provided for @settings.
   ///
   /// In en, this message translates to:
   /// **'Settings'**
   String get settings;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @languageName.
+  ///
+  /// In en, this message translates to:
+  /// **'{id, select, zh{简体中文} en{English} system{Follow system} other{}}'**
+  String languageName(String id);
 
   /// No description provided for @history.
   ///
@@ -175,101 +181,71 @@ abstract class AppLocalizations {
   /// **'History'**
   String get history;
 
-  /// No description provided for @localProfile.
+  /// No description provided for @signIn.
   ///
   /// In en, this message translates to:
-  /// **'Local profile'**
-  String get localProfile;
+  /// **'Sign in'**
+  String get signIn;
 
-  /// No description provided for @profileHint.
+  /// No description provided for @email.
   ///
   /// In en, this message translates to:
-  /// **'Your profile and companions stay on this device. Calls use your Vidu account.'**
-  String get profileHint;
+  /// **'Email'**
+  String get email;
 
-  /// No description provided for @nickname.
+  /// No description provided for @emailHint.
   ///
   /// In en, this message translates to:
-  /// **'Your name'**
-  String get nickname;
+  /// **'The address you were invited with'**
+  String get emailHint;
 
-  /// No description provided for @key.
+  /// No description provided for @code.
   ///
   /// In en, this message translates to:
-  /// **'Vidu API Key'**
-  String get key;
+  /// **'Code'**
+  String get code;
 
-  /// No description provided for @keyHint.
+  /// No description provided for @codeHint.
   ///
   /// In en, this message translates to:
-  /// **'Paste your own API Key'**
-  String get keyHint;
+  /// **'6 digits'**
+  String get codeHint;
 
-  /// No description provided for @keyConfigured.
+  /// No description provided for @sendCode.
   ///
   /// In en, this message translates to:
-  /// **'API Key configured'**
-  String get keyConfigured;
+  /// **'Send code'**
+  String get sendCode;
 
-  /// No description provided for @keyMissing.
+  /// No description provided for @resendIn.
   ///
   /// In en, this message translates to:
-  /// **'Set up your API Key'**
-  String get keyMissing;
+  /// **'{seconds, plural, one{Resend in {seconds} second} other{Resend in {seconds} seconds}}'**
+  String resendIn(int seconds);
 
-  /// No description provided for @rememberKey.
+  /// No description provided for @codeRequested.
   ///
   /// In en, this message translates to:
-  /// **'Save in secure system storage'**
-  String get rememberKey;
+  /// **'If this address is invited, its code is on its way. It works for 10 minutes.'**
+  String get codeRequested;
 
-  /// No description provided for @sameAccount.
+  /// No description provided for @inviteOnly.
   ///
   /// In en, this message translates to:
-  /// **'This is the original Vidu account; keep resource links'**
-  String get sameAccount;
+  /// **'During the beta, only invited addresses can sign in. Codes are only sent to invited addresses.'**
+  String get inviteOnly;
 
-  /// No description provided for @sameAccountHint.
+  /// No description provided for @codeNotReceived.
   ///
   /// In en, this message translates to:
-  /// **'Turn this off for a new account. Existing companions keep their original account scope.'**
-  String get sameAccountHint;
-
-  /// No description provided for @checkKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Check connection'**
-  String get checkKey;
-
-  /// No description provided for @keyChecked.
-  ///
-  /// In en, this message translates to:
-  /// **'Authentication passed. This does not verify credits or RTC channel access.'**
-  String get keyChecked;
-
-  /// No description provided for @clearKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear API Key'**
-  String get clearKey;
-
-  /// No description provided for @clearKeyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Only the API Key is cleared. Companions, history and cloud resources remain. Pending calls still need the original account key.'**
-  String get clearKeyHint;
+  /// **'No code? Wait a moment and try again, and check that the address is on the invite list.'**
+  String get codeNotReceived;
 
   /// No description provided for @save.
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
-
-  /// No description provided for @saved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved'**
-  String get saved;
 
   /// No description provided for @cancel.
   ///
@@ -538,7 +514,7 @@ abstract class AppLocalizations {
   /// No description provided for @localDeleteHint.
   ///
   /// In en, this message translates to:
-  /// **'Delete this local companion. History and cloud avatars, knowledge and memories remain.'**
+  /// **'Delete this companion from this device. Existing call records are kept.'**
   String get localDeleteHint;
 
   /// No description provided for @privacy.
@@ -550,19 +526,13 @@ abstract class AppLocalizations {
   /// No description provided for @privacyBody.
   ///
   /// In en, this message translates to:
-  /// **'Your API Key is only used to authenticate with Vidu. It is excluded from the chat database. Companions and chat text stay on this device. Live audio, persona and enabled knowledge and memory are sent to Vidu. Xiaoyu does not record entire calls.'**
+  /// **'When you sign in, your email address and the code are sent to the Wenyan service, which keeps the rest of your account. Companions, conversations and settings are kept on this device only. Calls are not available in this version, and your data is not shared with Vidu.'**
   String get privacyBody;
-
-  /// No description provided for @showKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Show or hide API Key'**
-  String get showKey;
 
   /// No description provided for @about.
   ///
   /// In en, this message translates to:
-  /// **'Xiaoyu · Integration preview'**
+  /// **'Wenyan · Beta'**
   String get about;
 
   /// No description provided for @status.
@@ -580,7 +550,7 @@ abstract class AppLocalizations {
   /// No description provided for @error.
   ///
   /// In en, this message translates to:
-  /// **'{code, select, missingKey{Set up your API Key first.} unauthorized{Invalid API Key. Please check it.} forbidden{This account cannot access the resource.} channelUnavailable{Agora is unavailable. Confirm channel access with Vidu.} insufficientCredit{Insufficient Vidu credits.} characterIncomplete{Complete the name, persona, ready avatar and compatible voice.} wrongCredential{This companion belongs to another credential profile. Restore its original profile.} microphoneDenied{Microphone permission is required. Allow it in system settings.} pendingCall{An earlier call has not been confirmed ended. Check History first.} prepareTimeout{Preparation timed out. Ending and checking status.} connectionLost{Connection lost. Ending and checking status.} notConnected{Connect a live call first.} actionCooldown{Wait two seconds before sending another action.} imageInvalid{Choose a supported image smaller than 20 MB.} inputInvalid{Check the input and its length.} voicePending{A voice update is awaiting confirmation.} voiceUnknown{Voice update outcome unknown. Change it in the next call.} voiceChangeFailed{Voice update failed. The accepted voice is unchanged.} commandRejected{The platform rejected the command.} notFound{Resource missing or temporarily unavailable.} protocol{The platform response is incompatible. Keep the pending record.} characterFieldsIncomplete{Enter a name and persona, choose a voice, and check the text length limits.} avatarUploadFailed{Photo upload failed. The original is saved. Submit again or recreate it in Advanced settings.} avatarImageChanged{The photo or account changed. Submit the current photo again.} avatarUploadUnknown{Photo upload outcome unknown. Check existing avatars in Advanced settings or recreate it manually.} avatarProcessing{Your cloud avatar is processing. Details are saved. Its status updates automatically; you can return Home.} avatarFailed{Cloud avatar processing failed. Recreate it in Advanced settings or choose another photo.}voiceInvalid{Voice and voice model do not match. Please choose again.}voiceChangeUnsupported{Doubao does not support changing voices during a call. Edit the character for the next call.}textChatUnsupported{This voice model does not support text chat. Speak directly or use quick actions.} other{The operation did not complete. Check the network or try later.}}'**
+  /// **'{code, select, missingKey{This feature is not available in this version yet.} unauthorized{Your sign-in is no longer valid. Please sign in again.} forbidden{This account cannot access the resource.} channelUnavailable{Agora is unavailable. Confirm channel access with Vidu.} insufficientCredit{Insufficient Vidu credits.} characterIncomplete{Complete the name, persona, ready avatar and compatible voice.} wrongCredential{This companion belongs to another credential profile. Restore its original profile.} microphoneDenied{Microphone permission is required. Allow it in system settings.} pendingCall{An earlier call has not been confirmed ended. Check History first.} prepareTimeout{Preparation timed out. Ending and checking status.} connectionLost{Connection lost. Ending and checking status.} notConnected{Connect a live call first.} actionCooldown{Wait two seconds before sending another action.} imageInvalid{Choose a supported image smaller than 20 MB.} inputInvalid{Check the input and its length.} voicePending{A voice update is awaiting confirmation.} voiceUnknown{Voice update outcome unknown. Change it in the next call.} voiceChangeFailed{Voice update failed. The accepted voice is unchanged.} commandRejected{The platform rejected the command.} notFound{Resource missing or temporarily unavailable.} protocol{The platform response is incompatible. Keep the pending record.} characterFieldsIncomplete{Enter a name and persona, choose a voice, and check the text length limits.} avatarUploadFailed{Photo upload failed. The original is saved. Submit again or recreate it in Advanced settings.} avatarImageChanged{The photo or account changed. Submit the current photo again.} avatarUploadUnknown{Photo upload outcome unknown. Check existing avatars in Advanced settings or recreate it manually.} avatarProcessing{Your cloud avatar is processing. Details are saved. Its status updates automatically; you can return Home.} avatarFailed{Cloud avatar processing failed. Recreate it in Advanced settings or choose another photo.}voiceInvalid{Voice and voice model do not match. Please choose again.}voiceChangeUnsupported{Doubao does not support changing voices during a call. Edit the character for the next call.}textChatUnsupported{This voice model does not support text chat. Speak directly or use quick actions.} emailInvalid{That does not look like an email address. Please check it.}codeRejected{That code is wrong or has expired. Please ask for a new one.}network{The service cannot be reached. Check your connection and try again.}serviceNotConfigured{This build has no service address, so signing in is not possible yet.}internal{Something went wrong at the service. Please try again later.}invalidRequest{The service did not accept this request. Update the app and try again.}unsupportedMediaType{The service did not accept this request\'s format. Update the app and try again.}refreshRejected{Your sign-in has expired. Please sign in again.}other{The operation did not complete. Check the network or try later.}}'**
   String error(String code);
 
   /// No description provided for @confirm.
@@ -918,6 +888,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop previewing {voice}'**
   String voiceStopPreview(String voice);
+
+  /// No description provided for @accountManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountManagement;
+
+  /// No description provided for @remainingMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min left'**
+  String remainingMinutes(String minutes);
+
+  /// No description provided for @quotaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining time'**
+  String get quotaTitle;
+
+  /// No description provided for @quotaMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String quotaMinutes(String minutes);
+
+  /// No description provided for @quotaNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Calling time is granted by the Wenyan team. Buying more is not available yet.'**
+  String get quotaNote;
+
+  /// No description provided for @signOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// No description provided for @signOutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this device signs out. Other devices stay signed in.'**
+  String get signOutHint;
 }
 
 class _AppLocalizationsDelegate

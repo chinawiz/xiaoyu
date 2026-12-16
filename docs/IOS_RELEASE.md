@@ -10,7 +10,7 @@
 
 格式、静态分析、CI 辅助脚本和逻辑测试在共享任务执行；Android 与 iOS 构建随后并行。两端构建、校验和封装都成功后，由唯一的 Ubuntu 发布任务上传到同一 GitHub 预发布版本，任一端失败则不执行发布。GitHub Actions 不运行 UI、布局或黄金图测试；完整 Harness/UI 验证保留在本地。工作流不读取设备配置或创建真实收费通话。
 
-共享标签为 `v<版本>-build.<运行编号>`；IPA 附件名为 `xiaoyu-<标签>-unsigned.ipa`，APK 名为 `xiaoyu-<标签>-arm64-v8a.apk`，共同提供一份 `SHA256SUMS.txt`。构建号为 `1000 + GITHUB_RUN_NUMBER`。Actions 产物保留 14 天，GitHub Release 附件独立保留。同一运行重试复用标签，新提交取消同分支旧构建。
+共享标签为 `v<版本>-build.<运行编号>`；IPA 附件名为 `wenyan-<标签>-unsigned.ipa`，APK 名为 `wenyan-<标签>-arm64-v8a.apk`，共同提供一份 `SHA256SUMS.txt`。构建号为 `1000 + GITHUB_RUN_NUMBER`。Actions 产物保留 14 天，GitHub Release 附件独立保留。同一运行重试复用标签，新提交取消同分支旧构建。
 
 ## 下载和安装
 

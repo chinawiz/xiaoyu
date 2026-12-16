@@ -245,4 +245,46 @@ $body
       expect(harness.verifiedReport(report, 'current'), isFalse);
     },
   );
+
+  test('a check report is invalid without the generated API client step', () {
+    final log = File(p.join(root.path, 'passed.log'))
+      ..writeAsStringSync('passed');
+    const names = [
+      'skill-routing',
+      'sdk',
+      'sdk-versions',
+      'policy',
+      'format',
+      'analyze',
+      'generated-pub',
+      'generated-l10n',
+      'generated-drift',
+      'generated-consistency',
+      'tests',
+      'coverage',
+      'test-execution',
+    ];
+    Map<String, dynamic> check(Iterable<String> steps) => {
+      'command': 'check',
+      'sourceHash': 'current',
+      'unchanged': true,
+      'status': 'passed',
+      'steps': [
+        for (final name in steps)
+          {
+            'name': name,
+            'status': 'passed',
+            'log': log.path,
+            'sha256': harness.digest(log.readAsBytesSync()),
+          },
+      ],
+    };
+
+    // Every other gate is there and passed; only the contract check is missing.
+    expect(harness.verifiedReport(check(names), 'current'), isFalse);
+    expect(
+      harness.verifiedReport(check([...names, 'generated-api']), 'current'),
+      isTrue,
+    );
+  });
 }

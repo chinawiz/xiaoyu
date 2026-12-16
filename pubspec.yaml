@@ -1,5 +1,5 @@
 name: xiaoyu
-description: "小遇 · 数字人陪伴"
+description: "温言 · 数字人陪伴"
 publish_to: none
 version: 0.1.0+1
 
@@ -30,6 +30,13 @@ dependencies:
   material_ui: ^1.10.0
   cupertino_ui: ^1.1.6
   audioplayers: 6.8.1
+  # The hosted service's client, generated from contracts/openapi.yaml. Never edited
+  # by hand; regenerate with `dart tool/api_client.dart`.
+  wenyan_api:
+    path: packages/wenyan_api
+  # What the generated client needs at run time. Pinned exactly: the package above was
+  # generated against this version.
+  tonik_util: 0.11.1
 dev_dependencies:
   analyzer: ^14.7.0
   args: ^2.7.0
@@ -42,6 +49,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.3
   build_runner: ^2.17.1
+  # Generates packages/wenyan_api from the contract. Pinned exactly so that the same
+  # contract yields the same package on every machine.
+  tonik: 0.11.1
 
 flutter:
   generate: true

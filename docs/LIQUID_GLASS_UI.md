@@ -1,4 +1,4 @@
-# 小遇局部玻璃 UI
+# 温言局部玻璃 UI
 
 当前使用官方 `liquid_glass_easy: 5.2.0`，按用户 2026-11-11 的最新要求取代全玻璃组件体系。
 设计颜色、信息结构仍参考 design.html 和 DESIGN.md；组件实现允许 Flutter 原生控件。

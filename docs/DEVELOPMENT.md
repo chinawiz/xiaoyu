@@ -1,4 +1,4 @@
-# 小遇开发指南
+# 温言开发指南
 
 [返回 README](../README.md) · [使用说明](USAGE.md)
 
@@ -47,6 +47,15 @@ flutter build apk --debug
 flutter build ios --debug --no-codesign
 ```
 
+接口客户端 `packages/wenyan_api` 由后端契约 `contracts/openapi.yaml` 生成，生成器 `tonik` 的版本钉在 `pubspec.yaml`。后端改了接口后，把后端仓库的 `docs/openapi.yaml` 原样复制到 `contracts/openapi.yaml`，再运行：
+
+```sh
+dart tool/api_client.dart            # 重新生成，并列出改了哪些文件
+dart tool/api_client.dart --check    # 只核对，不写任何东西
+```
+
+不要手改 `packages/wenyan_api`。这条命令也不要用 `dart run` 启动：它会先构建整个依赖图的原生资产，在干净的副本或离线环境里失败。`check` 的 `generated-api` 一步就是在临时副本里运行 `--check`，手改了生成文件、改了契约没有重新生成、包里多出文件，都会失败。重新生成只替换或删除能确认是生成器写的文件，包里别的文件会原地保留并提示，需要自己处理。契约新增了应答时，`lib/data/services/hosted_api.dart` 里对应的 `switch` 会因不再穷尽而编译失败，把新的应答接上即可。
+
 默认构建连接 Vidu 国内环境（`api.vidu.cn`）。使用 Vidu 国际版账号时，在构建命令上加 `--dart-define=VIDU_PLATFORM=intl`，例如 `flutter build apk --debug --dart-define=VIDU_PLATFORM=intl`；应用会改用 `api.vidu.com`、`service.vidu.com` 和海外音色目录。`flutter run` 同样支持该参数。两个环境的 API Key 不通用，界面内没有切换入口；取值拼写错误时应用会在启动时报错，而不是回落到国内环境。
 
 Android 调试包位于 `build/app/outputs/flutter-apk/app-debug.apk`。覆盖安装到已有该应用的手机时使用 `adb install -r <apk>`；Flutter 3.50.0 的 `flutter install` 会先卸载旧版，应用数据（包括已保存的 API Key）随之清空。iOS 无签名产物不能直接安装到真机。Android release 读取本地 `android/key.properties` 的固定签名；未配置时保留本地调试签名兼容行为。GitHub 自动发布强制使用仓库 Secrets 中的专用签名，详见 [Android 自动发布](ANDROID_RELEASE.md)。
@@ -81,6 +90,8 @@ lib/l10n/            中英文文案及生成代码
 test/                单元、交互、布局和黄金图测试
 integration_test/    离线设备流程测试
 tool/                本地 Harness
+contracts/           后端接口契约的副本
+packages/wenyan_api/ 按契约生成的接口客户端（不手改）
 ```
 
 ## 许可证

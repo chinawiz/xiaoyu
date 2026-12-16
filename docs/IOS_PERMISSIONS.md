@@ -30,7 +30,7 @@ launchctl setenv PERMISSION_HANDLER_INFO_PLIST "$PWD/ios/Runner/Info.plist"
 
 ## 配置缓存与检查
 
-官方文档指出，修改 Info.plist 或权限环境变量不会自动触发 SPM manifest 重新求值。配置变化后应清理相关项目的 DerivedData/包缓存再构建。官方示例清理整个 DerivedData；日常使用可仅清理小遇对应的项目缓存，保留其他工程。
+官方文档指出，修改 Info.plist 或权限环境变量不会自动触发 SPM manifest 重新求值。配置变化后应清理相关项目的 DerivedData/包缓存再构建。官方示例清理整个 DerivedData；日常使用可仅清理温言对应的项目缓存，保留其他工程。
 
 需要独立检查配置时，从项目根目录执行以下命令，通过 Flutter 生成的依赖链接读取 pub 包：
 

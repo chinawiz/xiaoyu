@@ -7,11 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>小遇</string>
+	<string>温言</string>
 	<key>CFBundleLocalizations</key>
 	<array><string>zh_CN</string><string>en</string></array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>小遇需要麦克风，让你与数字人实时语音交流。</string>
+	<string>温言需要麦克风，让你与数字人实时语音交流。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>选择一张照片，用于创建你的数字人形象。</string>
 	<key>CFBundleExecutable</key>

@@ -24,9 +24,9 @@ Release 标签为 `v<pubspec版本>-build.<运行编号>`，固定对应本次�
 
 | Secret | 内容 |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | 小遇 JKS 签名文件的单行 Base64 |
+| `ANDROID_KEYSTORE_BASE64` | 温言 JKS 签名文件的单行 Base64 |
 | `ANDROID_STORE_PASSWORD` | JKS 存储密码 |
-| `ANDROID_KEY_ALIAS` | 小遇密钥别名 |
+| `ANDROID_KEY_ALIAS` | 温言密钥别名 |
 | `ANDROID_KEY_PASSWORD` | 对应私钥密码 |
 
 缺失或格式错误会使构建失败，不发布使用临时调试签名的 APK。固定签名用于后续覆盖升级，请妥善备份并沿用同一套密钥。

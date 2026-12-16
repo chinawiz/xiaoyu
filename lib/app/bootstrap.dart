@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import '../ui/core/design.dart';
-import 'app.dart';
 
 /// Shows the supplied artwork while shaders and local storage initialize.
 class XiaoyuBootstrap extends StatefulWidget {
@@ -43,7 +42,9 @@ class _XiaoyuBootstrapState extends State<XiaoyuBootstrap> {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: XiaoyuDesign.theme,
-        localeListResolutionCallback: (locales, _) => resolveLocale(locales),
+        // The language this device was set to is in the storage that has not opened
+        // yet, so what few words are here are in the language a first launch uses.
+        locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(

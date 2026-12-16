@@ -21,7 +21,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appName => '小遇';
+  String get appName => '温言';
 
   @override
   String get home => '首页';
@@ -45,61 +45,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noCharacters => '从一张照片、一段性格开始。';
 
   @override
-  String get account => '账号设置';
+  String get settings => '设置';
 
   @override
-  String get settings => '设置';
+  String get language => '语言';
+
+  @override
+  String languageName(String id) {
+    String _temp0 = intl.Intl.selectLogic(id, {
+      'zh': '简体中文',
+      'en': 'English',
+      'system': '跟随系统',
+      'other': '',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get history => '历史记录';
 
   @override
-  String get localProfile => '本地个人资料';
+  String get signIn => '登录';
 
   @override
-  String get profileHint => '资料与角色保存在本机，通话由你的 Vidu 账号提供。';
+  String get email => '邮箱';
 
   @override
-  String get nickname => '你的称呼';
+  String get emailHint => '受邀时使用的邮箱';
 
   @override
-  String get key => 'Vidu API Key';
+  String get code => '验证码';
 
   @override
-  String get keyHint => '粘贴自己的 API Key';
+  String get codeHint => '6 位数字';
 
   @override
-  String get keyConfigured => '已配置接入凭证';
+  String get sendCode => '获取验证码';
 
   @override
-  String get keyMissing => '尚未配置 API Key';
+  String resendIn(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds 秒后可重发',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get rememberKey => '保存到系统安全存储';
+  String get codeRequested => '如果这个邮箱在受邀名单里，验证码已经发出，10 分钟内有效。';
 
   @override
-  String get sameAccount => '这是原来的 Vidu 账号，保留资源关联';
+  String get inviteOnly => '内测期间仅限受邀邮箱，验证码只会发到受邀的邮箱。';
 
   @override
-  String get sameAccountHint => '新账号请关闭此项，旧角色不会自动关联到新账号。';
-
-  @override
-  String get checkKey => '检查连接';
-
-  @override
-  String get keyChecked => '鉴权通过。此检查不代表余额充足或声网通道已开通。';
-
-  @override
-  String get clearKey => '清除凭证';
-
-  @override
-  String get clearKeyHint => '仅清除接入凭证，保留本地角色、历史及云端资源。待核对通话仍需原账号凭证。';
+  String get codeNotReceived => '收不到验证码？请稍后再试，并确认邮箱在受邀名单里。';
 
   @override
   String get save => '保存';
-
-  @override
-  String get saved => '已保存';
 
   @override
   String get cancel => '取消';
@@ -235,20 +238,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unknownCreation => '创建结果未知，未取得会话 ID。请在 Vidu 控制台核实后再继续。';
 
   @override
-  String get localDeleteHint => '删除本地角色，保留历史与云端形象、知识库和记忆。';
+  String get localDeleteHint => '删除本机上的这个角色，已有的通话记录会保留。';
 
   @override
   String get privacy => '关于数据';
 
   @override
   String get privacyBody =>
-      'API Key 仅用于 Vidu 鉴权，不写入聊天数据库。角色与聊天原文保存在本机；实时音频、角色设定及启用的知识与记忆会发送到 Vidu。小遇不录制整场音视频。';
+      '登录时，邮箱地址和验证码会发送到温言的服务，其余账号信息由服务保存。角色、对话记录和设置只保存在本机。这个版本还不能通话，你的数据不会发给 Vidu。';
 
   @override
-  String get showKey => '显示或隐藏 API Key';
-
-  @override
-  String get about => '小遇 · 接入验证版';
+  String get about => '温言 · 内测版';
 
   @override
   String status(String phase) {
@@ -282,8 +282,8 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String error(String code) {
     String _temp0 = intl.Intl.selectLogic(code, {
-      'missingKey': '请先配置 API Key。',
-      'unauthorized': 'API Key 无效，请检查。',
+      'missingKey': '此功能当前版本还不能用。',
+      'unauthorized': '登录已失效，请重新登录。',
       'forbidden': '当前账号无权访问该资源。',
       'channelUnavailable': '声网通道不可用，请向 Vidu 确认开通状态。',
       'insufficientCredit': 'Vidu 账号额度不足。',
@@ -312,6 +312,14 @@ class AppLocalizationsZh extends AppLocalizations {
       'voiceInvalid': '音色与语音模型不匹配，请重新选择。',
       'voiceChangeUnsupported': '豆包暂不支持通话中更换音色，请在角色编辑页设置下次通话的声音。',
       'textChatUnsupported': '此语音模型暂不支持文字对话，请直接说话或使用快捷动作。',
+      'emailInvalid': '邮箱格式不正确，请检查。',
+      'codeRejected': '验证码不正确或已过期，请重新获取。',
+      'network': '网络连接不上，请检查网络后重试。',
+      'serviceNotConfigured': '这个安装包没有配置服务地址，暂时无法登录。',
+      'internal': '服务出了点问题，请稍后重试。',
+      'invalidRequest': '服务没有接受这次请求，请更新应用后重试。',
+      'unsupportedMediaType': '服务没有接受这次请求的格式，请更新应用后重试。',
+      'refreshRejected': '登录已过期，请重新登录。',
       'other': '操作未完成，请检查网络或稍后重试。',
     });
     return '$_temp0';
@@ -729,4 +737,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String voiceStopPreview(String voice) {
     return '停止试听$voice';
   }
+
+  @override
+  String get accountManagement => '账号管理';
+
+  @override
+  String remainingMinutes(String minutes) {
+    return '剩余 $minutes 分钟';
+  }
+
+  @override
+  String get quotaTitle => '剩余额度';
+
+  @override
+  String quotaMinutes(String minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String get quotaNote => '通话额度由运营发放，当前不开放购买。';
+
+  @override
+  String get signOut => '退出登录';
+
+  @override
+  String get signOutHint => '只退出这台设备，其他设备上的登录不受影响。';
 }

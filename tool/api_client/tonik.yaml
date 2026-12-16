@@ -1,0 +1,22 @@
+# Settings for generating packages/wenyan_api from contracts/openapi.yaml.
+#
+# Run `dart tool/api_client.dart` from the repository root. (Not `dart run`: that would
+# first build the native assets of every package in the app's dependency graph.) The
+# command fills in the spec, the output folder and the package name, and then checks
+# nothing else was changed by hand. Everything below only shapes the generated code.
+#
+# The names come from tonik. Its version is pinned in pubspec.yaml so that the same
+# contract always yields the same package.
+
+nameOverrides:
+  tags:
+    # The contract groups its operations under tags written in Chinese, which cannot be
+    # Dart class names. tonik adds `Api` to each of these.
+    "登录": Auth
+    "账号": Account
+
+enums:
+  # A newer service may refuse with a code this build has never heard of. Reading such
+  # an answer as `unknown` keeps it apart from an answer that cannot be read at all.
+  generateUnknownCase: true
+  unknownCaseName: unknown

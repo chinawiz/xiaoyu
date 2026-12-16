@@ -101,9 +101,10 @@ void main() {
     expect(fixture.container.read(routerProvider).state.uri.path, '/');
     await tester.tapAt(const Offset(2, 2));
     await tester.pumpAndSettle();
+    // Nothing starts from a character that has no way to call yet.
     await tester.tap(portrait);
     await tester.pumpAndSettle();
-    expect(fixture.container.read(routerProvider).state.uri.path, '/account');
+    expect(fixture.container.read(routerProvider).state.uri.path, '/');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -206,7 +207,8 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('tab-1')));
         await tester.pumpAndSettle();
-        expect(find.text('本地个人资料').hitTestable(), findsOneWidget);
+        // Me is named after the account that is signed in.
+        expect(find.text('ada@example.com').hitTestable(), findsOneWidget);
         expect(find.byType(Divider), findsNothing);
         tester.view.padding = const FakeViewPadding(top: 59);
         await tester.pumpAndSettle();
@@ -224,4 +226,21 @@ void main() {
       },
     );
   }
+
+  testWidgets('without a way to call, home chat says so and stays put', (
+    tester,
+  ) async {
+    final fixture = Fixture();
+    await fixture.open();
+    addTearDown(fixture.close);
+    await fixture.pump(tester);
+
+    await tester.tap(find.byKey(Key('character-image-${companion.id}')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('此功能当前版本还不能用。'), findsOneWidget);
+    expect(fixture.container.read(routerProvider).state.uri.path, '/');
+    expect(fixture.app.calls.snapshot.active, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

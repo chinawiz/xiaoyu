@@ -1,4 +1,4 @@
-# 小遇 M0 接入验证
+# 温言 M0 接入验证
 
 日期：2026-11-09。Flutter 3.47.9 / Dart 3.13.7，Xcode 26.3，iPhone 17 Pro 真机。RTC 采用 Agora Flutter 6.6.4 / 原生 4.6.4，iOS 通过 SPM 集成。
 

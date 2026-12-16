@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appName": "Xiaoyu",
+  "appName": "Wenyan",
   "home": "Home",
   "me": "Me",
   "headline": "A little company, a real conversation",
@@ -8,25 +8,35 @@
   "myCharacters": "My companions",
   "createCharacter": "Create companion",
   "noCharacters": "Start with a portrait and a personality.",
-  "account": "Account settings",
   "settings": "Settings",
+  "language": "Language",
+  "languageName": "{id, select, zh{简体中文} en{English} system{Follow system} other{}}",
+  "@languageName": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "history": "History",
-  "localProfile": "Local profile",
-  "profileHint": "Your profile and companions stay on this device. Calls use your Vidu account.",
-  "nickname": "Your name",
-  "key": "Vidu API Key",
-  "keyHint": "Paste your own API Key",
-  "keyConfigured": "API Key configured",
-  "keyMissing": "Set up your API Key",
-  "rememberKey": "Save in secure system storage",
-  "sameAccount": "This is the original Vidu account; keep resource links",
-  "sameAccountHint": "Turn this off for a new account. Existing companions keep their original account scope.",
-  "checkKey": "Check connection",
-  "keyChecked": "Authentication passed. This does not verify credits or RTC channel access.",
-  "clearKey": "Clear API Key",
-  "clearKeyHint": "Only the API Key is cleared. Companions, history and cloud resources remain. Pending calls still need the original account key.",
+  "signIn": "Sign in",
+  "email": "Email",
+  "emailHint": "The address you were invited with",
+  "code": "Code",
+  "codeHint": "6 digits",
+  "sendCode": "Send code",
+  "resendIn": "{seconds, plural, one{Resend in {seconds} second} other{Resend in {seconds} seconds}}",
+  "@resendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "codeRequested": "If this address is invited, its code is on its way. It works for 10 minutes.",
+  "inviteOnly": "During the beta, only invited addresses can sign in. Codes are only sent to invited addresses.",
+  "codeNotReceived": "No code? Wait a moment and try again, and check that the address is on the invite list.",
   "save": "Save",
-  "saved": "Saved",
   "cancel": "Cancel",
   "close": "Close",
   "edit": "Edit",
@@ -71,11 +81,10 @@
   "checkStatus": "Check platform status",
   "endPending": "Local connections released. Platform ending is unconfirmed; billing may continue.",
   "unknownCreation": "Creation outcome unknown; no live ID received. Verify in the Vidu console before continuing.",
-  "localDeleteHint": "Delete this local companion. History and cloud avatars, knowledge and memories remain.",
+  "localDeleteHint": "Delete this companion from this device. Existing call records are kept.",
   "privacy": "About your data",
-  "privacyBody": "Your API Key is only used to authenticate with Vidu. It is excluded from the chat database. Companions and chat text stay on this device. Live audio, persona and enabled knowledge and memory are sent to Vidu. Xiaoyu does not record entire calls.",
-  "showKey": "Show or hide API Key",
-  "about": "Xiaoyu · Integration preview",
+  "privacyBody": "When you sign in, your email address and the code are sent to the Wenyan service, which keeps the rest of your account. Companions, conversations and settings are kept on this device only. Calls are not available in this version, and your data is not shared with Vidu.",
+  "about": "Wenyan · Beta",
   "status": "{phase, select, idle{Ready} creating{Connecting} initializing{Preparing} joining{Connecting media} connected{In call} ending{Ending} ended{Ended} pending{Ending unconfirmed} failed{Failed} uploading{Uploading photo} uploadFailed{Photo upload failed} uploadUnknown{Photo upload outcome unconfirmed} draft{Draft} created{Created} processing{Processing avatar} success{Avatar ready} other{Pending}}",
   "@status": {
     "placeholders": {
@@ -95,7 +104,7 @@
       }
     }
   },
-  "error": "{code, select, missingKey{Set up your API Key first.} unauthorized{Invalid API Key. Please check it.} forbidden{This account cannot access the resource.} channelUnavailable{Agora is unavailable. Confirm channel access with Vidu.} insufficientCredit{Insufficient Vidu credits.} characterIncomplete{Complete the name, persona, ready avatar and compatible voice.} wrongCredential{This companion belongs to another credential profile. Restore its original profile.} microphoneDenied{Microphone permission is required. Allow it in system settings.} pendingCall{An earlier call has not been confirmed ended. Check History first.} prepareTimeout{Preparation timed out. Ending and checking status.} connectionLost{Connection lost. Ending and checking status.} notConnected{Connect a live call first.} actionCooldown{Wait two seconds before sending another action.} imageInvalid{Choose a supported image smaller than 20 MB.} inputInvalid{Check the input and its length.} voicePending{A voice update is awaiting confirmation.} voiceUnknown{Voice update outcome unknown. Change it in the next call.} voiceChangeFailed{Voice update failed. The accepted voice is unchanged.} commandRejected{The platform rejected the command.} notFound{Resource missing or temporarily unavailable.} protocol{The platform response is incompatible. Keep the pending record.} characterFieldsIncomplete{Enter a name and persona, choose a voice, and check the text length limits.} avatarUploadFailed{Photo upload failed. The original is saved. Submit again or recreate it in Advanced settings.} avatarImageChanged{The photo or account changed. Submit the current photo again.} avatarUploadUnknown{Photo upload outcome unknown. Check existing avatars in Advanced settings or recreate it manually.} avatarProcessing{Your cloud avatar is processing. Details are saved. Its status updates automatically; you can return Home.} avatarFailed{Cloud avatar processing failed. Recreate it in Advanced settings or choose another photo.}voiceInvalid{Voice and voice model do not match. Please choose again.}voiceChangeUnsupported{Doubao does not support changing voices during a call. Edit the character for the next call.}textChatUnsupported{This voice model does not support text chat. Speak directly or use quick actions.} other{The operation did not complete. Check the network or try later.}}",
+  "error": "{code, select, missingKey{This feature is not available in this version yet.} unauthorized{Your sign-in is no longer valid. Please sign in again.} forbidden{This account cannot access the resource.} channelUnavailable{Agora is unavailable. Confirm channel access with Vidu.} insufficientCredit{Insufficient Vidu credits.} characterIncomplete{Complete the name, persona, ready avatar and compatible voice.} wrongCredential{This companion belongs to another credential profile. Restore its original profile.} microphoneDenied{Microphone permission is required. Allow it in system settings.} pendingCall{An earlier call has not been confirmed ended. Check History first.} prepareTimeout{Preparation timed out. Ending and checking status.} connectionLost{Connection lost. Ending and checking status.} notConnected{Connect a live call first.} actionCooldown{Wait two seconds before sending another action.} imageInvalid{Choose a supported image smaller than 20 MB.} inputInvalid{Check the input and its length.} voicePending{A voice update is awaiting confirmation.} voiceUnknown{Voice update outcome unknown. Change it in the next call.} voiceChangeFailed{Voice update failed. The accepted voice is unchanged.} commandRejected{The platform rejected the command.} notFound{Resource missing or temporarily unavailable.} protocol{The platform response is incompatible. Keep the pending record.} characterFieldsIncomplete{Enter a name and persona, choose a voice, and check the text length limits.} avatarUploadFailed{Photo upload failed. The original is saved. Submit again or recreate it in Advanced settings.} avatarImageChanged{The photo or account changed. Submit the current photo again.} avatarUploadUnknown{Photo upload outcome unknown. Check existing avatars in Advanced settings or recreate it manually.} avatarProcessing{Your cloud avatar is processing. Details are saved. Its status updates automatically; you can return Home.} avatarFailed{Cloud avatar processing failed. Recreate it in Advanced settings or choose another photo.}voiceInvalid{Voice and voice model do not match. Please choose again.}voiceChangeUnsupported{Doubao does not support changing voices during a call. Edit the character for the next call.}textChatUnsupported{This voice model does not support text chat. Speak directly or use quick actions.} emailInvalid{That does not look like an email address. Please check it.}codeRejected{That code is wrong or has expired. Please ask for a new one.}network{The service cannot be reached. Check your connection and try again.}serviceNotConfigured{This build has no service address, so signing in is not possible yet.}internal{Something went wrong at the service. Please try again later.}invalidRequest{The service did not accept this request. Update the app and try again.}unsupportedMediaType{The service did not accept this request's format. Update the app and try again.}refreshRejected{Your sign-in has expired. Please sign in again.}other{The operation did not complete. Check the network or try later.}}",
   "@error": {
     "placeholders": {
       "code": {
@@ -224,5 +233,26 @@
         "type": "String"
       }
     }
-  }
+  },
+  "accountManagement": "Account",
+  "remainingMinutes": "{minutes} min left",
+  "@remainingMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "quotaTitle": "Remaining time",
+  "quotaMinutes": "{minutes} min",
+  "@quotaMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "quotaNote": "Calling time is granted by the Wenyan team. Buying more is not available yet.",
+  "signOut": "Sign out",
+  "signOutHint": "Only this device signs out. Other devices stay signed in."
 }

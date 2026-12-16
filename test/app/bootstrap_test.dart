@@ -4,6 +4,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/app/bootstrap.dart';
 
+/// Lets the artwork finish loading in real time, however slow the machine is,
+/// before the test goes on. [started] tells whether initialization has begun.
+Future<void> waitForInitialization(
+  WidgetTester tester,
+  bool Function() started,
+) async {
+  for (var attempt = 0; attempt < 100 && !started(); attempt++) {
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('shows artwork until initialization completes once', (
     tester,
@@ -22,10 +36,7 @@ void main() {
         },
       ),
     );
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pumpAndSettle();
+    await waitForInitialization(tester, () => starts == 1);
     final artwork = find.byKey(const Key('launch-artwork'));
     expect(tester.widget<Image>(artwork).fit, BoxFit.contain);
     expect(tester.getSize(artwork), const Size(320, 568));
@@ -53,11 +64,16 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final ready = Completer<Widget>();
-      await tester.pumpWidget(XiaoyuBootstrap(initialize: () => ready.future));
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
-      await tester.pumpAndSettle();
+      var starts = 0;
+      await tester.pumpWidget(
+        XiaoyuBootstrap(
+          initialize: () {
+            starts++;
+            return ready.future;
+          },
+        ),
+      );
+      await waitForInitialization(tester, () => starts == 1);
       final image = tester.widget<Image>(
         find.byKey(const Key('launch-artwork')),
       );
@@ -121,10 +137,7 @@ void main() {
           },
         ),
       );
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
-      await tester.pumpAndSettle();
+      await waitForInitialization(tester, () => starts == 1);
       expect(starts, 1);
       expect(find.textContaining('private diagnostic'), findsNothing);
       expect(find.byType(TextButton), findsOneWidget);

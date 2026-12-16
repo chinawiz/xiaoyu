@@ -17,6 +17,8 @@ const routes = {
   'account': '/account',
   'editor': '/edit/fixture-character',
   'settings': '/settings',
+  'language': '/language',
+  'login': '/login',
   'history': '/history',
   'history_detail': '/history/offline-history',
   'connecting': '/call',
@@ -27,7 +29,8 @@ const routes = {
   'pending': '/call',
 };
 const operations = {
-  'account': 'account-save',
+  'account': 'account-sign-out',
+  'login': 'sign-in-submit',
   'editor': 'editor-save',
   'connecting': 'end-call',
   'call': 'end-call',
@@ -158,6 +161,7 @@ void main() {
                 });
                 final fixture = Fixture(
                   locale: locale as String,
+                  signedIn: page != 'login',
                   longContent: true,
                   phase: page == 'connecting'
                       ? CallPhase.creating
@@ -243,6 +247,7 @@ void main() {
           });
           final fixture = Fixture(
             locale: 'en',
+            signedIn: page != 'login',
             phase: page == 'call' ? CallPhase.connected : CallPhase.idle,
           );
           await fixture.open();

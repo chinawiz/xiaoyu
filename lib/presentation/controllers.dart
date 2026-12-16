@@ -105,13 +105,13 @@ class ScreenController {
       ? _runtime.characters
       : _edits[editId] ?? (throw const AppFailure('avatarImageChanged'));
   CallCoordinator get calls => _runtime.calls;
+
+  /// Whether a call or an upload can reach the platform. Nothing in this version
+  /// enters a key, so for everybody it is false until the service takes these over.
   bool get hasCredential => _runtime.credentials.current != null;
-  bool get remembered => _runtime.credentials.remembered;
-  bool get hasCredentialProfile => _runtime.credentials.currentId != null;
   String get profileId => _runtime.profileId;
   ViduPlatform get platform => _runtime.platform;
   File image(String path) => _runtime.local.image(path);
-  Future<String?> nickname() => _runtime.local.setting('nickname');
   Future<Character?> character(String id, {String? editId}) async =>
       editId == null && _templates.containsKey(id)
       ? _templates[id]
@@ -238,47 +238,6 @@ class ScreenController {
     return updated;
   }
 
-  Future<void> checkKey(String input) async {
-    final value = input.trim().isEmpty
-        ? _runtime.credentials.current?.key
-        : input.trim();
-    if (value == null) throw const AppFailure('missingKey');
-    await _runtime.api.check(Credential('check', value));
-  }
-
-  Future<void> saveAccount(
-    String name,
-    String input, {
-    required bool remember,
-    required bool sameAccount,
-  }) async {
-    if (calls.snapshot.active) throw const AppFailure('pendingCall');
-    await _runtime.local.setSetting('nickname', name.trim());
-    final value = input.trim();
-    final credentials = _runtime.credentials;
-    if (value.isNotEmpty) {
-      await checkKey(value);
-      if (sameAccount) await _runtime.characters.verifyOriginalAccount(value);
-      await credentials.save(
-        value,
-        remember: remember,
-        sameAccount: sameAccount,
-      );
-      await _runtime.reconcileKnownCalls();
-    } else if (credentials.current != null) {
-      await credentials.save(
-        credentials.current!.key,
-        remember: remember,
-        sameAccount: true,
-      );
-    }
-  }
-
-  Future<void> clearKey() async {
-    if (calls.snapshot.active) throw const AppFailure('pendingCall');
-    await _runtime.credentials.clear();
-  }
-
   Future<void> start(Character c) {
     final credential = _runtime.credentials.current;
     if (credential == null) throw const AppFailure('missingKey');
@@ -286,8 +245,11 @@ class ScreenController {
   }
 
   Future<void> reconcile(CallRecord record) async {
-    final credential = await _runtime.credentials.forId(record.credentialId);
-    if (credential == null) throw const AppFailure('missingKey');
+    // Only with the key the app holds; one kept by an older version is never read.
+    final credential = _runtime.credentials.current;
+    if (credential == null || credential.id != record.credentialId) {
+      throw const AppFailure('missingKey');
+    }
     if (record.liveId != null) {
       await calls.reconcile(record.id, record.liveId!, credential);
     }

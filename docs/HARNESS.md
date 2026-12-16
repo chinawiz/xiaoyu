@@ -1,4 +1,4 @@
-# 小遇本地 Harness
+# 温言本地 Harness
 
 在仓库根目录执行 `dart run tool/harness.dart <命令>`。只验证 Android/iOS 手机，使用当前 Flutter/Dart SDK 和官方 pub/SPM 依赖，不修改全局配置，也不是 AI 执行器。GitHub Android 自动发布复用离线检查，详见 [Android 自动发布](ANDROID_RELEASE.md)。规则在 harness.yaml，项目工作流在 AGENTS.md 与 .agents/skills/xiaoyu-harness/SKILL.md。
 
@@ -36,7 +36,7 @@ dart run tool/harness.dart gc --unpin RUN_ID
 
 字节统计为文件逻辑大小；APFS 克隆、压缩、快照会使实际磁盘释放量不同，需结合清理前后 `du` 判断。本次采用按数量保留，成功和失败日志都受历史运行保留上限约束，尚未实现内容哈希 blob 去重。旧研究探针、手动截图和交接材料等非 runs 临时文件，本轮按用途清理；今后仍应及时删除过期的临时记录，避免它们继续固定旧证据。
 
-check 执行 Skill 加载门禁、SDK 版本、Dart AST 分层与依赖策略、格式、严格分析、中英文 ARB、权限说明、临时目录离线重新生成 l10n/Drift、全部宿主测试和有效行覆盖率。Dart AST 分层检查及覆盖率、执行统计由 `tool/harness/policy_check.dart` 在子进程中运行，其余 harness 命令启动时不编译 analyzer。生成文件不手改；check 不自动更新黄金图或门槛。测试采用假凭证、临时 SQLite、Dio 内存适配和 IO 网络拒绝，不调用真实 Vidu；设备入口也替换收费 API、信令与媒体。校验错误不输出请求体、真实 token 或密钥。测试源中的 key/token 都是显式假值。
+check 执行 Skill 加载门禁、SDK 版本、Dart AST 分层与依赖策略、格式、严格分析、中英文 ARB、权限说明、临时目录离线重新生成 l10n/Drift、按契约重新生成接口客户端并与仓库内的包逐文件比对（`generated-api`，命令是 `dart tool/api_client.dart --check`；手改生成文件或改了契约没有重新生成都会失败）、全部宿主测试和有效行覆盖率。依赖策略只接受来自 pub 的依赖，唯一的例外是按契约生成的 `wenyan_api`，以仓库内的路径依赖接入，依据见 DECISIONS.md。Dart AST 分层检查及覆盖率、执行统计由 `tool/harness/policy_check.dart` 在子进程中运行，其余 harness 命令启动时不编译 analyzer。生成文件不手改；check 不自动更新黄金图或门槛。测试采用假凭证、临时 SQLite、Dio 内存适配和 IO 网络拒绝，不调用真实 Vidu；设备入口也替换收费 API、信令与媒体。校验错误不输出请求体、真实 token 或密钥。测试源中的 key/token 都是显式假值。
 
 ## 已安装 Skill 的发现与加载
 

@@ -387,7 +387,8 @@ void main() {
     await fixture.pump(tester);
     await tester.tap(find.byKey(const Key('tab-1')).hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('本地个人资料'), findsOneWidget);
+    // Me is named after the account that is signed in.
+    expect(find.text('ada@example.com'), findsOneWidget);
     await tester.tap(find.byKey(const Key('tab-0')).hitTestable());
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.search), findsNothing);

@@ -1,100 +1,127 @@
-import 'dart:io';
-
-import 'package:drift/native.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:xiaoyu/app/app.dart';
+import 'package:xiaoyu/app/locale_controller.dart';
 import 'package:xiaoyu/app/runtime.dart';
-import 'package:xiaoyu/data/local/database.dart';
-import 'package:xiaoyu/data/local/repositories.dart';
-import 'package:xiaoyu/data/services/vidu_api.dart';
+import 'package:xiaoyu/domain/language.dart';
+
+import 'support/fixture.dart';
+
+String homeTabLabel(WidgetTester tester) => tester
+    .widget<Semantics>(find.byKey(const Key('tab-accessibility-0')))
+    .properties
+    .label!;
+
+Future<void> choose(Fixture fixture, LanguagePreference preference) => fixture
+    .container
+    .read(localeControllerProvider.notifier)
+    .select(preference);
 
 void main() {
-  test(
-    'system locale respects language order and maps Chinese to simplified',
-    () {
-      expect(
-        resolveLocale([
-          const Locale('ja'),
-          const Locale('zh', 'TW'),
-          const Locale('en'),
-        ]),
-        const Locale('zh'),
+  for (final device in ['en', 'fr']) {
+    testWidgets('a first launch is Simplified Chinese on a $device device', (
+      tester,
+    ) async {
+      // Nothing kept on the device yet, which is how a first launch looks.
+      final fixture = Fixture(
+        locale: device,
+        language: LanguagePreference.fromStored(null),
       );
+      await fixture.open();
+      addTearDown(fixture.close);
+      await fixture.pump(tester);
+      await tester.pumpAndSettle();
+      expect(homeTabLabel(tester), '首页');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'choosing a language changes the words at once and nothing else',
+    (tester) async {
+      final fixture = Fixture(locale: 'en');
+      await fixture.open();
+      addTearDown(fixture.close);
+      await fixture.pump(tester);
+      await tester.pumpAndSettle();
+      expect(homeTabLabel(tester), 'Home');
+      final coordinator = fixture.container.read(runtimeProvider).calls;
+      final router = fixture.container.read(routerProvider);
+
+      await choose(fixture, LanguagePreference.zh);
+      await tester.pump();
+
+      expect(homeTabLabel(tester), '首页');
+      expect(await fixture.app.local.setting('language'), 'zh');
       expect(
-        resolveLocale([const Locale('en', 'GB'), const Locale('zh')]),
-        const Locale('en'),
+        identical(fixture.container.read(runtimeProvider).calls, coordinator),
+        isTrue,
       );
-      expect(resolveLocale([const Locale('fr')]), const Locale('en'));
+      expect(identical(fixture.container.read(routerProvider), router), isTrue);
+      expect(coordinator.snapshot.active, isFalse);
+      expect(tester.takeException(), isNull);
     },
   );
-  for (final locale in ['en', 'zh']) {
-    testWidgets(
-      'device language changes preserve the app coordinator ($locale)',
-      (tester) async {
-        final db = AppDatabase.forTesting(NativeDatabase.memory());
-        final local = LocalRepository(db, Directory.systemTemp);
-        // An old manual choice must no longer override device language.
-        await local.setSetting('locale', locale == 'en' ? 'zh' : 'en');
-        tester.platformDispatcher.localesTestValue = [Locale(locale)];
-        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-        final runtime = AppRuntime(
-          local,
-          CredentialRepository(local),
-          ViduApi(),
-          'profile',
-        );
-        final container = ProviderContainer(
-          overrides: [
-            runtimeProvider.overrideWithValue(runtime),
-            screenAwakeProvider.overrideWithValue((_) async {}),
-            officialCatalogProvider.overrideWith((ref) async => []),
-          ],
-        );
-        addTearDown(() async {
-          container.dispose();
-          await runtime.calls.dispose();
-          runtime.api.dispose();
-          await db.close();
-        });
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: const XiaoyuApp(),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('tab-0')).hitTestable(), findsOneWidget);
-        expect(find.byKey(const Key('tab-1')).hitTestable(), findsOneWidget);
-        expect(
-          tester
-              .widget<Semantics>(find.byKey(const Key('tab-accessibility-0')))
-              .properties
-              .label,
-          locale == 'en' ? 'Home' : '首页',
-        );
-        final coordinator = container.read(runtimeProvider).calls;
-        final next = locale == 'en' ? 'zh' : 'en';
-        tester.platformDispatcher.localesTestValue = [Locale(next)];
-        await tester.pumpAndSettle();
-        expect(
-          identical(container.read(runtimeProvider).calls, coordinator),
-          isTrue,
-        );
-        expect(coordinator.snapshot.active, isFalse);
-        expect(
-          tester
-              .widget<Semantics>(find.byKey(const Key('tab-accessibility-0')))
-              .properties
-              .label,
-          next == 'en' ? 'Home' : '首页',
-        );
-        expect(find.byKey(const Key('tab-0')).hitTestable(), findsOneWidget);
-        expect(find.byKey(const Key('tab-1')).hitTestable(), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox());
-      },
-    );
-  }
+
+  testWidgets(
+    "following the system answers the device; a choice of one's own does not",
+    (tester) async {
+      final fixture = Fixture(
+        locale: 'fr',
+        language: LanguagePreference.system,
+      );
+      await fixture.open();
+      addTearDown(fixture.close);
+      await fixture.pump(tester);
+      await tester.pumpAndSettle();
+      // No French words: the fallback is English.
+      expect(homeTabLabel(tester), 'Home');
+      final coordinator = fixture.container.read(runtimeProvider).calls;
+
+      tester.platformDispatcher.localesTestValue = [
+        const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hant',
+          countryCode: 'TW',
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(homeTabLabel(tester), '首页');
+      tester.platformDispatcher.localesTestValue = [const Locale('en')];
+      await tester.pumpAndSettle();
+      expect(homeTabLabel(tester), 'Home');
+
+      await choose(fixture, LanguagePreference.zh);
+      tester.platformDispatcher.localesTestValue = [const Locale('fr')];
+      await tester.pumpAndSettle();
+      expect(homeTabLabel(tester), '首页');
+      expect(
+        identical(fixture.container.read(runtimeProvider).calls, coordinator),
+        isTrue,
+      );
+      expect(coordinator.snapshot.active, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'changing the language keeps what was typed and where the person is',
+    (tester) async {
+      final fixture = Fixture(locale: 'en');
+      await fixture.open();
+      addTearDown(fixture.close);
+      await fixture.pump(tester, route: '/edit/fixture-character');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('character-name')), '未保存的名字');
+      await tester.pump();
+
+      await choose(fixture, LanguagePreference.zh);
+      await tester.pumpAndSettle();
+
+      final router = fixture.container.read(routerProvider);
+      expect(router.state.uri.path, '/edit/fixture-character');
+      expect(find.text('未保存的名字'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

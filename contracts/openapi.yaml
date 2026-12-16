@@ -1,0 +1,435 @@
+openapi: 3.0.3
+info:
+  title: 温言托管服务 API
+  version: 0.1.0
+  description: |
+    面向 App 的公共接口，前缀 `/v1`，请求与响应都是 JSON。
+
+    - 除“登录”分组下的三个接口外，都需要访问令牌。
+    - 出错时状态码表明类别，响应体里的 `error` 是稳定的错误码。
+    - 本文件与实现同步维护，目前靠人工对照测试，自动校验尚未做。没有列出的路径和方法不在契约内，它们的响应格式不保证。
+
+tags:
+  - name: 登录
+    description: 请求验证码、换取令牌、刷新令牌。不需要访问令牌。
+  - name: 账号
+    description: 当前登录的账号、这次登录、运行配置和额度。
+
+security:
+  - bearerAuth: []
+
+paths:
+  /v1/auth/codes:
+    post:
+      tags: [登录]
+      operationId: requestCode
+      summary: 请求验证码
+      description: |
+        邮箱格式正确就返回 202。只有受邀名单里的邮箱会真的收到验证码。
+
+        以下三种情况返回完全相同的 202，且不发信，所以无法从响应判断一个邮箱是否受邀：
+        邮箱不在受邀名单；距这个邮箱上一次收到验证码不足 60 秒；这个邮箱或这个网络地址
+        在最近一小时内收到的验证码已达上限（每邮箱 5 次，每网络地址 20 次）。
+        客户端自己显示 60 秒的重发倒计时，不要自动重试。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/auth/tokens:
+    post:
+      tags: [登录]
+      operationId: exchangeCode
+      summary: 用验证码换取令牌
+      description: |
+        验证码正确即注册并登录：邮箱没有账号就创建，已有账号则直接登录。
+        验证码有效期 10 分钟，最多可尝试 5 次；每个验证码只能用一次；请求新验证码后，旧的立即作废。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: 登录成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: 验证码不正确、已过期、已用过，或尝试次数已用完。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: codeRejected }
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/auth/refresh:
+    post:
+      tags: [登录]
+      operationId: refreshTokens
+      summary: 用刷新令牌换取新的令牌
+      description: |
+        每个刷新令牌只能用一次，用过后返回新的访问令牌和刷新令牌，`session_id` 不变。
+
+        把已经用过的刷新令牌再提交一次，服务端会结束这整次登录：之后无论是旧令牌还是
+        刚换到的新令牌都会被拒绝。两个请求同时提交同一个刷新令牌也是同样的结果，
+        所以客户端同一时刻只能有一个刷新请求在进行。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: 刷新成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: 刷新令牌无效、已过期（30 天）、已经用过，或账号已不存在。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: refreshRejected }
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/auth/sessions/{id}:
+    delete:
+      tags: [账号]
+      operationId: signOut
+      summary: 退出登录
+      description: |
+        结束当前设备上的一次登录，这次登录签发的访问令牌立即失效，其他设备上的登录不受影响。
+        `id` 不是合法的登录标识、不存在、或者属于别的账号，都返回 404。
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '204':
+          description: 已退出。没有响应体。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 没有这样的登录。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/me:
+    get:
+      tags: [账号]
+      operationId: getAccount
+      summary: 当前登录的账号
+      responses:
+        '200':
+          description: 账号资料。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/config:
+    get:
+      tags: [账号]
+      operationId: getConfig
+      summary: 运行配置
+      description: App 据此决定入口的显示与隐藏、升级提示和通话规则。服务端可以随时调整，客户端不写死这些值。
+      responses:
+        '200':
+          description: 当前配置。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppConfig'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/quota:
+    get:
+      tags: [账号]
+      operationId: getQuota
+      summary: 通话额度
+      description: 以秒计。新账号的额度为 0，由运营方发放。
+      responses:
+        '200':
+          description: 当前余额。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quota'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '请求头为 `Authorization: Bearer <访问令牌>`。访问令牌有效期 15 分钟。'
+
+  parameters:
+    SessionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 要结束的登录，取自令牌响应里的 `session_id`。
+
+  responses:
+    Accepted:
+      description: 已受理。空的 JSON 对象。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Empty'
+    BadRequest:
+      description: 请求有问题。`emailInvalid` 表示邮箱格式不正确；`invalidRequest` 表示请求体不是 JSON，或者缺少必需的字段。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            emailInvalid:
+              value: { error: emailInvalid }
+            invalidRequest:
+              value: { error: invalidRequest }
+    UnsupportedMediaType:
+      description: 请求体的 `Content-Type` 不是 `application/json`。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: { error: unsupportedMediaType }
+    Unauthorized:
+      description: 没有访问令牌，或者令牌无效、已过期、所在的登录已被结束。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: { error: unauthorized }
+    Internal:
+      description: 服务器内部错误。响应体不说明原因。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: { error: internal }
+
+  schemas:
+    Empty:
+      type: object
+      description: 空的 JSON 对象 `{}`。
+      properties: {}
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: 稳定的错误码，客户端据此分支；不要匹配文字说明。
+          enum:
+            - emailInvalid
+            - invalidRequest
+            - unsupportedMediaType
+            - codeRejected
+            - refreshRejected
+            - unauthorized
+            - notFound
+            - internal
+
+    CodeRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          description: 邮箱地址。服务端先去掉首尾空白并转为小写，再校验格式。
+          example: ada@example.com
+
+    TokenRequest:
+      type: object
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          example: ada@example.com
+        code:
+          type: string
+          description: 收到的验证码，6 位数字。
+          example: "042917"
+        device_name:
+          type: string
+          description: 设备名，只用于展示，可以省略。
+          default: ""
+          example: Ada 的手机
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+          description: 登录或上次刷新时拿到的刷新令牌，64 个十六进制字符。
+          example: 9f2c1e7a4b8d6053a1c7e2f09b4d6380ac1e5f7b3d9024a6c8e1b7f3d5a9c2e6
+
+    Tokens:
+      type: object
+      required: [access_token, refresh_token, session_id, expires_in, user]
+      properties:
+        access_token:
+          type: string
+          description: 访问令牌（JWT）。客户端只负责携带，不需要解析。
+        refresh_token:
+          type: string
+          description: 刷新令牌，有效期 30 天，使用一次即失效。必须存进系统的安全存储。
+        session_id:
+          type: string
+          format: uuid
+          description: 这次登录的标识，刷新前后不变，退出登录时使用。
+        expires_in:
+          type: integer
+          description: 访问令牌的有效秒数。
+          example: 900
+        user:
+          $ref: '#/components/schemas/Account'
+
+    Account:
+      type: object
+      required: [id, email, nickname]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: ada@example.com
+        nickname:
+          type: string
+          nullable: true
+          description: 昵称；还没有设置时为 `null`。
+
+    AppConfig:
+      type: object
+      required: [app, features, calls, max_characters, announcement]
+      properties:
+        app:
+          type: object
+          required: [min_version, force_update_version]
+          properties:
+            min_version:
+              type: string
+              description: 最低可用版本。低于它的版本提示升级。`0.0.0` 表示暂不限制。
+              example: "0.0.0"
+            force_update_version:
+              type: string
+              description: 强制升级版本。低于它的版本必须先升级才能继续使用。`0.0.0` 表示暂不限制。
+              example: "0.0.0"
+        features:
+          type: object
+          required: [purchase, text_chat, voice_switch_in_call]
+          properties:
+            purchase:
+              type: boolean
+              description: 是否显示购买入口。
+            text_chat:
+              type: boolean
+              description: 是否开放文字对话。
+            voice_switch_in_call:
+              type: boolean
+              description: 是否开放通话中切换音色。
+        calls:
+          type: object
+          required: [max_seconds, min_balance_seconds]
+          properties:
+            max_seconds:
+              type: integer
+              format: int64
+              description: 单次通话的时长上限，秒。
+              example: 3600
+            min_balance_seconds:
+              type: integer
+              format: int64
+              description: 发起通话所需的最低可用额度，秒。
+              example: 60
+        max_characters:
+          type: integer
+          format: int32
+          description: 每个账号最多可建的角色数。
+          example: 5
+        announcement:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Announcement'
+          description: 公告；没有公告时为 `null`。
+
+    Announcement:
+      type: object
+      description: 结构是暂定的。
+      required: [title, body]
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+
+    Quota:
+      type: object
+      required: [available_seconds, frozen_seconds]
+      properties:
+        available_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 可用额度，秒。
+          example: 0
+        frozen_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 为进行中的通话暂占的额度，秒。
+          example: 0

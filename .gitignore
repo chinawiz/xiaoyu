@@ -32,6 +32,10 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+# The generated API package is consumed as a path dependency, so its own lockfile
+# (written by tools that run pub get inside it) is never used.
+/packages/*/pubspec.lock
+
 # Temporary golden-test failure images; committed baselines stay in goldens/.
 /test/ui/failures/
 

@@ -22,7 +22,9 @@ import 'package:xiaoyu/application/call_coordinator.dart';
 import 'package:xiaoyu/data/local/database.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/data/local/call_store.dart';
+import 'package:xiaoyu/data/services/secure_login_store.dart';
 import 'package:xiaoyu/data/services/vidu_api.dart';
+import 'package:xiaoyu/domain/hosted_account.dart';
 import 'package:xiaoyu/data/services/voice_preview_audio.dart';
 import 'package:xiaoyu/presentation/voice_preview.dart';
 import 'package:xiaoyu/presentation/controllers.dart'
@@ -32,6 +34,7 @@ import 'package:xiaoyu/domain/voice_catalog.dart';
 import 'package:xiaoyu/domain/call_ports.dart';
 import 'package:xiaoyu/ui/integrations/rtc_video_surface.dart';
 
+import '../test/support/fake_hosted_api.dart';
 import '../test/support/offline.dart';
 import '../test/support/preview_audio.dart';
 import '../test/application/call_coordinator_test.dart' as fake;
@@ -197,13 +200,32 @@ void main() {
         microphonePermission: () async => true,
         queryDelays: [],
       );
+      // Signed in on the hosted service, as everybody who reaches the app's pages is;
+      // the service itself is a fake, so nothing leaves the device.
+      final secure = MemorySecure();
       final app = AppRuntime(
         local,
-        CredentialRepository(local, secure: MemorySecure()),
+        CredentialRepository(local, secure: secure),
         api,
         profile,
         callsOverride: coordinator,
+        hosted: FakeHostedApi(),
+        sessionStorage: secure,
       );
+      await SecureLoginStore(secure).save(
+        HostedTokens(
+          accessToken: 'offline-access',
+          refreshToken: 'offline-refresh',
+          sessionId: 'offline-session',
+          expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 14)),
+          account: const Account(
+            id: 'offline-user',
+            email: 'offline@example.com',
+          ),
+        ),
+      );
+      // Before the first frame, as the app does, so that the first page is home.
+      await app.account.restore();
       addTearDown(WakelockPlus.disable);
       final previewAudio = FakePreviewAudio();
       final container = ProviderContainer(
@@ -380,7 +402,8 @@ void main() {
         }
 
         await dragTab(0, 1);
-        expect(find.text('本地个人资料').hitTestable(), findsOneWidget);
+        // Me is named after the account that is signed in.
+        expect(find.text('offline@example.com').hitTestable(), findsOneWidget);
         await dragTab(1, 0);
         await capture('home-tab-drag');
       }
@@ -676,7 +699,7 @@ void main() {
       );
       container.read(routerProvider).go('/account');
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('account-save')), findsOneWidget);
+      expect(find.byKey(const Key('account-sign-out')), findsOneWidget);
       expect(coordinator.snapshot.phase, CallPhase.connected);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);

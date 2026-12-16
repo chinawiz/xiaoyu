@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -173,6 +175,177 @@ class AppIconButton extends StatelessWidget {
   );
 }
 
+/// A wide glass entry, as the Me page has for the account. Glass because it is one
+/// button, and the design draws it so. [note] says something worth knowing about what
+/// it leads to; with large text it goes under the label instead of beside it.
+class AppEntry extends StatelessWidget {
+  const AppEntry({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.leading,
+    this.note,
+  });
+  final String label;
+
+  /// Shown in a small pill at the right. `null` when there is nothing to say.
+  final String? note;
+  final Widget? leading;
+  final VoidCallback? onTap;
+
+  static const _padding = 14.0, _glyph = 32.0, _gap = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = this.note, leading = this.leading;
+    final scaler = MediaQuery.textScalerOf(context);
+    final labelStyle = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4);
+    const noteStyle = TextStyle(
+      fontSize: 11,
+      height: 1.3,
+      color: XiaoyuDesign.lavender,
+    );
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: note == null ? label : '$label, $note',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Theme(
+        data: Theme.of(context)
+            .copyWith(highlightColor: XiaoyuDesign.glassPressed),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // The package's child doesn't size its lens. Measure the words first.
+            final width = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : 160.0;
+            final room = math.max(
+              1.0,
+              width - _padding * 2 - (leading == null ? 0 : _glyph + _gap) - 24,
+            );
+            double heightOf(String text, TextStyle style, double maxWidth) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
+                textDirection: Directionality.of(context),
+                textScaler: scaler,
+              )..layout(maxWidth: math.max(1.0, maxWidth));
+              final height = painter.height;
+              painter.dispose();
+              return height;
+            }
+
+            double widthOf(String text, TextStyle style) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
+                textDirection: Directionality.of(context),
+                textScaler: scaler,
+              )..layout();
+              final width = painter.width;
+              painter.dispose();
+              return width;
+            }
+
+            // The pill: its own padding and border around the words.
+            final pillWidth = note == null
+                ? 0.0
+                : widthOf(note, noteStyle) + 18;
+            final beside = note != null && scaler.scale(1) < 1.5;
+            final pill = note == null
+                ? null
+                : Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0x1AFFFFFF),
+                      border: Border.all(color: const Color(0x26FFFFFF)),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(note, style: noteStyle),
+                  );
+            final words =
+                heightOf(
+                  label,
+                  labelStyle,
+                  beside ? room - pillWidth - 8 : room,
+                ) +
+                (beside
+                    ? 0.0
+                    : note == null
+                    ? 0.0
+                    : heightOf(note, noteStyle, room) + 8);
+            final height = math.max(52.0, words + 24);
+            return _GlassAction(
+              width: width,
+              height: height,
+              padding: const EdgeInsets.symmetric(horizontal: _padding),
+              onPressed: onTap,
+              style: XiaoyuDesign.glass(context)
+                  .copyWith(shape: const LiquidGlassShape(cornerRadius: 22)),
+              child: Row(
+                children: [
+                  if (leading != null) ...[
+                    SizedBox(
+                      width: _glyph,
+                      height: _glyph,
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          color: Color(0x1AFFFFFF),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: IconTheme.merge(
+                            data: const IconThemeData(
+                              size: 16,
+                              color: XiaoyuDesign.text,
+                            ),
+                            child: leading,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: _gap),
+                  ],
+                  Expanded(
+                    child: beside
+                        ? Row(
+                            children: [
+                              Expanded(child: Text(label, style: labelStyle)),
+                              const SizedBox(width: 8),
+                              pill!,
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(label, style: labelStyle),
+                              if (pill != null) ...[
+                                const SizedBox(height: 2),
+                                pill,
+                              ],
+                            ],
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 16,
+                    color: XiaoyuDesign.muted,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// The package owns the lens; modern Material owns focus and press feedback.
 class _GlassAction extends StatelessWidget {
   const _GlassAction({
@@ -198,6 +371,10 @@ class _GlassAction extends StatelessWidget {
     final shape =
         style.shape ??
         LiquidGlassShape.roundedRectangle(cornerRadius: height / 2);
+    // The press highlight follows the lens's corners as closely as a circle can.
+    final radius = BorderRadius.circular(
+      shape.cornerRadius.clamp(0.0, height / 2),
+    );
     return SizedBox(
       width: width,
       height: height,
@@ -209,7 +386,7 @@ class _GlassAction extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(height / 2),
+            borderRadius: radius,
             onTap: onPressed,
             child: Padding(
               padding: padding,
@@ -247,6 +424,8 @@ class AppField extends StatefulWidget {
     this.enabled = true,
     this.password = false,
     this.autofocus = false,
+    this.keyboardType,
+    this.oneTimeCode = false,
   });
   final TextEditingController controller;
   final String label;
@@ -255,12 +434,25 @@ class AppField extends StatefulWidget {
   final int minLines, maxLines;
   final ValueChanged<String>? onChanged;
   final bool enabled, password, autofocus;
+
+  /// The keyboard offered: an email address, a number, plain words.
+  final TextInputType? keyboardType;
+
+  /// For a verification code: digits only, and nothing typed here is corrected,
+  /// suggested or learned by the keyboard.
+  final bool oneTimeCode;
   @override
   State<AppField> createState() => _AppFieldState();
 }
 
 class _AppFieldState extends State<AppField> {
   bool revealed = false;
+
+  // A password, a code or an address is typed exactly; keyboards must not help.
+  bool get _personal =>
+      widget.password ||
+      widget.oneTimeCode ||
+      widget.keyboardType == TextInputType.emailAddress;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,13 +472,17 @@ class _AppFieldState extends State<AppField> {
         enabled: widget.enabled,
         autofocus: widget.autofocus,
         obscureText: widget.password && !revealed,
-        autocorrect: !widget.password,
-        enableIMEPersonalizedLearning: !widget.password,
-        enableSuggestions: !widget.password,
-        maxLength: widget.maxLength,
+        keyboardType: widget.keyboardType,
+        autocorrect: !_personal,
+        enableIMEPersonalizedLearning: !widget.password && !widget.oneTimeCode,
+        enableSuggestions: !_personal,
+        // The length limit stays (see the formatters below); a code shows no tally,
+        // which would not fit in the narrow row beside its button.
+        maxLength: widget.oneTimeCode ? null : widget.maxLength,
         minLines: widget.minLines,
         maxLines: widget.maxLines,
         inputFormatters: [
+          if (widget.oneTimeCode) FilteringTextInputFormatter.digitsOnly,
           if (widget.maxLength != null)
             LengthLimitingTextInputFormatter(widget.maxLength),
         ],

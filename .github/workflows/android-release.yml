@@ -69,8 +69,8 @@ jobs:
           tag = f"v{version}-build.{os.environ['GITHUB_RUN_NUMBER']}"
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'version={version}\ntag={tag}\n')
-              output.write(f'apk_name=xiaoyu-{tag}-arm64-v8a.apk\n')
-              output.write(f'ipa_name=xiaoyu-{tag}-unsigned.ipa\n')
+              output.write(f'apk_name=wenyan-{tag}-arm64-v8a.apk\n')
+              output.write(f'ipa_name=wenyan-{tag}-unsigned.ipa\n')
           PY
       - name: Preserve test diagnostics
         if: always()
@@ -203,7 +203,7 @@ jobs:
           test -s "$IPA_NAME"
           sha256sum "$APK_NAME" "$IPA_NAME" > SHA256SUMS.txt
           cat > release-notes.md <<EOF
-          小遇 Android / iOS 自动构建预发布版本。
+          温言 Android / iOS 自动构建预发布版本。
 
           - 源码提交：$GITHUB_SHA
           - 来源分支：$GITHUB_REF_NAME
@@ -222,7 +222,7 @@ jobs:
           APP_VERSION: ${{ needs.verify.outputs.version }}
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft --prerelease --title "小遇 $APP_VERSION · Android / iOS · build $GITHUB_RUN_NUMBER" --notes-file dist/release-notes.md
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft --prerelease --title "温言 $APP_VERSION · Android / iOS · build $GITHUB_RUN_NUMBER" --notes-file dist/release-notes.md
           fi
           gh release upload "$RELEASE_TAG" dist/*.apk dist/*.ipa dist/SHA256SUMS.txt --clobber
           gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false

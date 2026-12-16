@@ -4,15 +4,22 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/app/app.dart';
 import 'package:xiaoyu/application/call_coordinator.dart';
+import 'package:xiaoyu/app/locale_controller.dart';
 import 'package:xiaoyu/app/runtime.dart' as runtime;
 import 'package:xiaoyu/data/local/database.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/data/services/vidu_api.dart';
+import 'package:xiaoyu/data/services/secure_login_store.dart';
+import 'package:xiaoyu/domain/hosted_account.dart';
+import 'package:xiaoyu/domain/hosted_ports.dart';
+import 'package:xiaoyu/domain/language.dart';
 import 'package:xiaoyu/domain/models.dart' as domain;
 import 'package:xiaoyu/domain/vidu_platform.dart';
+import 'package:xiaoyu/presentation/clock.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 import 'package:xiaoyu/presentation/voice_preview.dart';
 import 'package:xiaoyu/domain/voice_preview.dart';
@@ -20,6 +27,7 @@ import 'package:xiaoyu/ui/call_history.dart';
 import 'package:xiaoyu/ui/core/design.dart';
 import 'package:xiaoyu/l10n/generated/app_localizations.dart';
 
+import 'fake_hosted_api.dart';
 import 'offline.dart';
 
 const companion = domain.Character(
@@ -49,6 +57,9 @@ const officialCompanion = <String, dynamic>{
   },
 };
 
+/// The account of the login a fixture starts with: the one the fake service reports.
+const signedInAccount = Account(id: 'user-1', email: 'ada@example.com');
+
 class Fixture {
   Fixture({
     this.locale = 'zh',
@@ -62,7 +73,31 @@ class Fixture {
     this.previewAudio,
     this.apiOverride,
     this.platform,
+    this.hosted,
+    this.secure,
+    this.language,
+    this.now,
+    this.signedIn = true,
+    this.account = signedInAccount,
+    this.callEvents,
   });
+  final DateTime Function()? now;
+  final HostedApi? hosted;
+  final FlutterSecureStorage? secure;
+
+  /// The account of that login, as the service last described it.
+  final Account account;
+
+  /// What the app is told about the call, instead of the coordinator. Nothing drives
+  /// a real call in a test.
+  final Stream<domain.CallSnapshot>? callEvents;
+
+  /// Whether the device starts with a login kept in secure storage, as it does for
+  /// everybody who has signed in before. Pages behind the login need it.
+  final bool signedIn;
+
+  /// The language this device was last set to. `locale` when not given.
+  final LanguagePreference? language;
   final CallCoordinator? callsOverride;
   final PreviewAudio? previewAudio;
   final ViduApi? apiOverride;
@@ -82,7 +117,21 @@ class Fixture {
     File('test/assets/companion.png').copySync('${dir.path}/companion.png');
     db = AppDatabase.forTesting(NativeDatabase.memory());
     final local = LocalRepository(db, dir);
-    final credentials = CredentialRepository(local, secure: MemorySecure());
+    final secure = this.secure ?? MemorySecure();
+    final hosted = this.hosted ?? FakeHostedApi();
+    if (signedIn) {
+      await SecureLoginStore(secure).save(
+        HostedTokens(
+          accessToken: 'access-1',
+          refreshToken: 'refresh-1',
+          sessionId: 'session-1',
+          // Good for the next few minutes of the real clock the pages read.
+          expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 14)),
+          account: account,
+        ),
+      );
+    }
+    final credentials = CredentialRepository(local, secure: secure);
     app = runtime.AppRuntime(
       local,
       credentials,
@@ -94,7 +143,13 @@ class Fixture {
       'offline-profile',
       callsOverride: callsOverride,
       platform: platform,
+      hosted: hosted,
+      sessionStorage: secure,
+      now: now,
     );
+    // Before the first frame, as the app does, so the first page is chosen with the
+    // kept login in mind.
+    await app.account.restore();
     if (!empty) {
       await local.saveCharacter(
         companion.copyWith(
@@ -118,6 +173,12 @@ class Fixture {
               MemoryImage(File('test/assets/companion.png').readAsBytesSync()),
         ),
         runtime.runtimeProvider.overrideWithValue(app),
+        if (callEvents != null)
+          runtime.callProvider.overrideWith((_) => callEvents!),
+        storedLanguageProvider.overrideWithValue(
+          language ?? LanguagePreference.values.byName(locale),
+        ),
+        clockProvider.overrideWithValue(now ?? DateTime.now),
         runtime.screenAwakeProvider.overrideWithValue(
           screenAwake ?? (_) async {},
         ),

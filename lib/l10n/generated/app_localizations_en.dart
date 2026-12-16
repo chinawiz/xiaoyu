@@ -21,7 +21,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'Xiaoyu';
+  String get appName => 'Wenyan';
 
   @override
   String get home => 'Home';
@@ -45,66 +45,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noCharacters => 'Start with a portrait and a personality.';
 
   @override
-  String get account => 'Account settings';
+  String get settings => 'Settings';
 
   @override
-  String get settings => 'Settings';
+  String get language => 'Language';
+
+  @override
+  String languageName(String id) {
+    String _temp0 = intl.Intl.selectLogic(id, {
+      'zh': '简体中文',
+      'en': 'English',
+      'system': 'Follow system',
+      'other': '',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get history => 'History';
 
   @override
-  String get localProfile => 'Local profile';
+  String get signIn => 'Sign in';
 
   @override
-  String get profileHint =>
-      'Your profile and companions stay on this device. Calls use your Vidu account.';
+  String get email => 'Email';
 
   @override
-  String get nickname => 'Your name';
+  String get emailHint => 'The address you were invited with';
 
   @override
-  String get key => 'Vidu API Key';
+  String get code => 'Code';
 
   @override
-  String get keyHint => 'Paste your own API Key';
+  String get codeHint => '6 digits';
 
   @override
-  String get keyConfigured => 'API Key configured';
+  String get sendCode => 'Send code';
 
   @override
-  String get keyMissing => 'Set up your API Key';
+  String resendIn(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Resend in $seconds seconds',
+      one: 'Resend in $seconds second',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get rememberKey => 'Save in secure system storage';
+  String get codeRequested =>
+      'If this address is invited, its code is on its way. It works for 10 minutes.';
 
   @override
-  String get sameAccount =>
-      'This is the original Vidu account; keep resource links';
+  String get inviteOnly =>
+      'During the beta, only invited addresses can sign in. Codes are only sent to invited addresses.';
 
   @override
-  String get sameAccountHint =>
-      'Turn this off for a new account. Existing companions keep their original account scope.';
-
-  @override
-  String get checkKey => 'Check connection';
-
-  @override
-  String get keyChecked =>
-      'Authentication passed. This does not verify credits or RTC channel access.';
-
-  @override
-  String get clearKey => 'Clear API Key';
-
-  @override
-  String get clearKeyHint =>
-      'Only the API Key is cleared. Companions, history and cloud resources remain. Pending calls still need the original account key.';
+  String get codeNotReceived =>
+      'No code? Wait a moment and try again, and check that the address is on the invite list.';
 
   @override
   String get save => 'Save';
-
-  @override
-  String get saved => 'Saved';
 
   @override
   String get cancel => 'Cancel';
@@ -248,20 +250,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localDeleteHint =>
-      'Delete this local companion. History and cloud avatars, knowledge and memories remain.';
+      'Delete this companion from this device. Existing call records are kept.';
 
   @override
   String get privacy => 'About your data';
 
   @override
   String get privacyBody =>
-      'Your API Key is only used to authenticate with Vidu. It is excluded from the chat database. Companions and chat text stay on this device. Live audio, persona and enabled knowledge and memory are sent to Vidu. Xiaoyu does not record entire calls.';
+      'When you sign in, your email address and the code are sent to the Wenyan service, which keeps the rest of your account. Companions, conversations and settings are kept on this device only. Calls are not available in this version, and your data is not shared with Vidu.';
 
   @override
-  String get showKey => 'Show or hide API Key';
-
-  @override
-  String get about => 'Xiaoyu · Integration preview';
+  String get about => 'Wenyan · Beta';
 
   @override
   String status(String phase) {
@@ -295,8 +294,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String error(String code) {
     String _temp0 = intl.Intl.selectLogic(code, {
-      'missingKey': 'Set up your API Key first.',
-      'unauthorized': 'Invalid API Key. Please check it.',
+      'missingKey': 'This feature is not available in this version yet.',
+      'unauthorized': 'Your sign-in is no longer valid. Please sign in again.',
       'forbidden': 'This account cannot access the resource.',
       'channelUnavailable':
           'Agora is unavailable. Confirm channel access with Vidu.',
@@ -334,6 +333,18 @@ class AppLocalizationsEn extends AppLocalizations {
           'Voice and voice model do not match. Please choose again.',
       'voiceChangeUnsupported': 'Doubao does not support changing voices during a call. Edit the character for the next call.',
       'textChatUnsupported': 'This voice model does not support text chat. Speak directly or use quick actions.',
+      'emailInvalid':
+          'That does not look like an email address. Please check it.',
+      'codeRejected':
+          'That code is wrong or has expired. Please ask for a new one.',
+      'network':
+          'The service cannot be reached. Check your connection and try again.',
+      'serviceNotConfigured': 'This build has no service address, so signing in is not possible yet.',
+      'internal':
+          'Something went wrong at the service. Please try again later.',
+      'invalidRequest': 'The service did not accept this request. Update the app and try again.',
+      'unsupportedMediaType': 'The service did not accept this request\'s format. Update the app and try again.',
+      'refreshRejected': 'Your sign-in has expired. Please sign in again.',
       'other':
           'The operation did not complete. Check the network or try later.',
     });
@@ -765,4 +776,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String voiceStopPreview(String voice) {
     return 'Stop previewing $voice';
   }
+
+  @override
+  String get accountManagement => 'Account';
+
+  @override
+  String remainingMinutes(String minutes) {
+    return '$minutes min left';
+  }
+
+  @override
+  String get quotaTitle => 'Remaining time';
+
+  @override
+  String quotaMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get quotaNote =>
+      'Calling time is granted by the Wenyan team. Buying more is not available yet.';
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get signOutHint =>
+      'Only this device signs out. Other devices stay signed in.';
 }

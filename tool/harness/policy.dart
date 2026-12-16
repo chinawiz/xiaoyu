@@ -268,10 +268,25 @@ List<Finding> inspectProject(Directory root, Map<String, dynamic> config) {
       'Use the approved liquid_glass_easy dependency',
     );
   }
+  // A dependency that names a source instead of pub is a copy of someone else's code
+  // that nobody published and nothing tracks. One is allowed: the client generated from
+  // the service's contract, which is this repository's own code and lives inside it.
+  // Even that one may only name a folder of this repository and nothing else. The
+  // decision is recorded in docs/DECISIONS.md.
   for (final entry in dependencies.entries) {
-    if (entry.value is YamlMap &&
-        ((entry.value as YamlMap).containsKey('path') ||
-            (entry.value as YamlMap).containsKey('git'))) {
+    final source = entry.value;
+    if (source is! YamlMap ||
+        !(source.containsKey('path') || source.containsKey('git'))) {
+      continue;
+    }
+    final folder = source['path'];
+    final own =
+        entry.key == 'wenyan_api' &&
+        source.length == 1 &&
+        folder is String &&
+        !p.isAbsolute(folder) &&
+        p.isWithin(root.path, p.normalize(p.join(root.path, folder)));
+    if (!own) {
       fail(
         'pubspec.yaml',
         'non-hosted-dependency',

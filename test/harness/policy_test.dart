@@ -231,6 +231,52 @@ void main() {
       containsAll(['dependency-override', 'native-stack', 'required-test']),
     );
   });
+  test('only the generated API package may be depended on by path', () {
+    final config = jsonDecode(
+      jsonEncode(loadYaml(File('harness.yaml').readAsStringSync())),
+    ) as Map<String, dynamic>;
+    Set<String> sourceRules(String dependency) {
+      final dir = policyFixture();
+      File('${dir.path}/pubspec.yaml').writeAsStringSync('''
+name: trial
+environment:
+  sdk: ^3.13.7
+dependencies:
+  flutter:
+    sdk: flutter
+$dependency
+''');
+      return inspectProject(dir, config)
+          .where((f) => f.rule == 'non-hosted-dependency')
+          .map((f) => f.rule)
+          .toSet();
+    }
+
+    // It is this repository's own code, generated from the service's contract.
+    expect(
+      sourceRules('  wenyan_api:\n    path: packages/wenyan_api\n'),
+      isEmpty,
+    );
+    expect(sourceRules('  wenyan_api: ^1.0.0\n'), isEmpty);
+
+    for (final dependency in [
+      // Another package by path.
+      '  permission_handler_apple:\n    path: third_party/permission_handler_apple\n',
+      '  helper:\n    path: packages/helper\n',
+      // The generated package's name, but a source that is not inside the repository.
+      '  wenyan_api:\n    path: ../wenyan_api\n',
+      '  wenyan_api:\n    path: packages/../../wenyan_api\n',
+      '  wenyan_api:\n    path: /Users/someone/wenyan_api\n',
+      // A path inside the repository with anything else added to it.
+      '  wenyan_api:\n    path: packages/wenyan_api\n    git:\n      url: https://example.com/wenyan_api.git\n',
+      // From a repository rather than pub.
+      '  wenyan_api:\n    git:\n      url: https://example.com/wenyan_api.git\n',
+    ]) {
+      expect(sourceRules(dependency), {
+        'non-hosted-dependency',
+      }, reason: 'depending as\n$dependency');
+    }
+  });
   test('empty machine output cannot claim tests or matrix execution', () {
     final config = jsonDecode(
       jsonEncode(loadYaml(File('harness.yaml').readAsStringSync())),

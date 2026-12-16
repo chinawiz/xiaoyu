@@ -154,16 +154,15 @@ Future<void> generated() async {
   final temp = await Directory.systemTemp.createTemp('xiaoyu-generated-');
   try {
     final files = await snapshot();
-    for (final name in files.keys.where(
-      (f) =>
-          f.startsWith('lib/') ||
-          [
-            'pubspec.yaml',
-            'pubspec.lock',
-            'l10n.yaml',
-            'build.yaml',
-          ].contains(f),
-    )) {
+    // Besides the app's own sources, the API client takes the contract, the settings
+    // of its generator, the package as committed, and its command.
+    bool needed(String f) =>
+        f.startsWith('lib/') ||
+        f.startsWith('contracts/') ||
+        f.startsWith('packages/') ||
+        f.startsWith('tool/api_client') ||
+        ['pubspec.yaml', 'pubspec.lock', 'l10n.yaml', 'build.yaml'].contains(f);
+    for (final name in files.keys.where(needed)) {
       final dest = File(p.join(temp.path, name));
       dest.parent.createSync(recursive: true);
       File(name).copySync(dest.path);
@@ -180,6 +179,12 @@ Future<void> generated() async {
       'build_runner',
       'build',
       '--delete-conflicting-outputs',
+    ], cwd: temp.path);
+    // The command is started the plain way. `dart run` would first build the native
+    // assets of every package the app depends on, which the offline copy cannot do.
+    await command('generated-api', 'dart', [
+      'tool/api_client.dart',
+      '--check',
     ], cwd: temp.path);
     final different = <String>[];
     final expected = files.keys
@@ -681,6 +686,7 @@ bool verifiedReport(
       'generated-pub',
       'generated-l10n',
       'generated-drift',
+      'generated-api',
       'generated-consistency',
       'tests',
       'coverage',
@@ -853,7 +859,7 @@ Future<bool> report({bool finish = false}) async {
   writeComparison(output);
   writeJson(File(p.join(output.path, 'summary.json')), summary);
   File(p.join(output.path, 'summary.md')).writeAsStringSync(
-    '# 小遇验证报告\n\n任务：${task?['goal'] ?? '尚未开始'}\n\n验收条件：${task?['acceptance'] ?? '无'}\n\n${states.entries.map((e) => '- ${e.key}: ${e.value}').join('\n')}\n\n可完成：$ready\n\n证据（currentSource=false、unchanged=false 或 evidenceState=expired 的旧结果不用于通过）：\n\n${reports.take(20).map((r) => '- ${r['command']} ${r['platform'] ?? ''}: ${r['status']}; evidenceState=${r['evidenceState'] ?? 'retained'}; currentSource=${r['sourceHash'] == hash}; unchanged=${r['unchanged']} — [报告](${p.relative(r['reportPath'] as String, from: output.path)})').join('\n')}\n\n各报告 steps 包含命令、退出码、时间、日志与摘要，失败原因见对应日志。设计对照见 [六屏对照](design-comparison.html)。\n\n未覆盖：知识库导入、音色试听未实现；真实 RTC 媒体和计费未在本次离线检查中验收。视觉审查须在宿主由用户确认，CLI 不接受自填 passed。MCP 调用在宿主记录中审计；本报告不伪造可信记录。\n',
+    '# 温言验证报告\n\n任务：${task?['goal'] ?? '尚未开始'}\n\n验收条件：${task?['acceptance'] ?? '无'}\n\n${states.entries.map((e) => '- ${e.key}: ${e.value}').join('\n')}\n\n可完成：$ready\n\n证据（currentSource=false、unchanged=false 或 evidenceState=expired 的旧结果不用于通过）：\n\n${reports.take(20).map((r) => '- ${r['command']} ${r['platform'] ?? ''}: ${r['status']}; evidenceState=${r['evidenceState'] ?? 'retained'}; currentSource=${r['sourceHash'] == hash}; unchanged=${r['unchanged']} — [报告](${p.relative(r['reportPath'] as String, from: output.path)})').join('\n')}\n\n各报告 steps 包含命令、退出码、时间、日志与摘要，失败原因见对应日志。设计对照见 [六屏对照](design-comparison.html)。\n\n未覆盖：知识库导入、音色试听未实现；真实 RTC 媒体和计费未在本次离线检查中验收。视觉审查须在宿主由用户确认，CLI 不接受自填 passed。MCP 调用在宿主记录中审计；本报告不伪造可信记录。\n',
   );
   stdout.writeln(encoder.convert(summary));
   if (finish && ready) {
