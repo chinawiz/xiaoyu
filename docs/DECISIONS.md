@@ -608,10 +608,10 @@ Character 在既有 config JSON 增加 voiceProvider，旧记录默认为 qwen_o
 
 ## 2026-12-16：iOS 用模拟器验证，界面任务经用户授权结办
 
-来源：用户在 2026-12-16 的两条指令：“ios用模拟器验证”，“提交；界面任务结办；删除副本目录”。
+来源：用户在 2026-12-16 的三条指令：“ios用模拟器验证”，“提交；界面任务结办；删除副本目录”，以及对“iOS 模拟器连续失败时怎么结办”的答复“照实记为未通过并结办”。
 
-- **iOS 的设备证据来自模拟器。** 没有 iPhone，用户指示用模拟器验证：iPhone 17（iOS 27.2），harness 的身份记录里是 `emulator: true`，运行目录 `build/harness/runs/1797398835718004`。离线集成测试在它上面通过（第一次因为冷构建超过 5 分钟上限被记为阻塞，第二次通过），23 张页面截图一并留存。`docs/HARNESS.md` 写的是“device 必须指定已连接手机”，这里是用户明确指令下的例外。它说明应用在 iOS 上装得上、跑得通、页面流转正常；代替不了真机的权限弹窗、音视频和耗电，也不代表真实 RTC 验收。Android 那一项是真机（Redmi K30 5G）。
-- **界面任务（M2 客户端界面）按已完成结办。** 对 `ui` 类任务，`visualReview`、`glassRefraction`、`realVideoComposition` 在 CLI 里写死为 unverified（见 `tool/harness.dart`），`finish` 不会放行，结办时间由助手按用户授权写入。结办时的状态：`code`、`build.android`、`build.ios`、`device.android`、`device.ios`（模拟器）、`skillLoading` 通过；`visualReview`、`glassRefraction`、`realVideoComposition`、`mcpEvidence`、`skillApplication` 未验证，没有记成通过。助手看过模拟器上的三张截图（账号管理、“我的”、设置），不算用户做的视觉审查。
-- **这个任务里没做完、另作安排的**：配置下发（PRD UPD-01，用户决定单开任务）；换包名与品牌（等域名和包名定下来）。
+- **iOS 的设备证据来自模拟器，结办时没有通过。** 没有 iPhone，用户指示用模拟器验证：iPhone 17（iOS 27.2），harness 的身份记录里是 `emulator: true`。离线集成测试在源码摘要 `909ce4424a` 上通过过一次（运行目录 `build/harness/runs/1797398835718004`，23 张页面截图一并留存；更早一次因为冷构建超过 5 分钟上限被记为阻塞）。加上这条记录之后（摘要 `4f031eb136`，代码没有变），同一个测试在模拟器上连续三次失败在同一处：`integration_test/offline_smoke_test.dart` 第 273 行，`expect(initializationStarted, isTrue)`。原因是那里只等界面没有新帧要画就断言初始化已开始，而启动图是真实加载的，机器负载到 40 至 60 时图片来不及加载完。这一行不是这次任务改的；这个对机器速度的依赖还在，没有修。用户决定照实记为未通过并结办，所以 `device.ios` 在结办时不是通过。`docs/HARNESS.md` 写的是“device 必须指定已连接手机”，用模拟器是用户明确指令下的例外；模拟器本来也代替不了真机的权限弹窗、音视频和耗电。Android 那一项是真机（Redmi K30 5G）。
+- **界面任务（M2 客户端界面）按已完成结办。** 对 `ui` 类任务，`visualReview`、`glassRefraction`、`realVideoComposition` 在 CLI 里写死为 unverified（见 `tool/harness.dart`），`finish` 不会放行，结办时间由助手按用户授权写入。结办时的状态：`code`、`build.android`、`build.ios`、`device.android`、`skillLoading` 通过；`device.ios` 未通过（模拟器，见上）；`visualReview`、`glassRefraction`、`realVideoComposition`、`mcpEvidence`、`skillApplication` 未验证。没有把任何一项记成超过实际的通过。助手看过模拟器上的三张截图（账号管理、“我的”、设置），不算用户做的视觉审查。
+- **这个任务里没做完、另作安排的**：配置下发（PRD UPD-01，用户决定单开任务）；换包名与品牌（等域名和包名定下来）；集成测试第 273 行对机器速度的依赖（修法与 `test/app/bootstrap_test.dart` 相同：等到初始化开始再断言，断言不变）。
 
-结办前的验证（`check` 16 步 890 条、双端构建、Android 真机、iOS 模拟器）先在源码摘要 `909ce4424a` 上通过；加上这条记录之后的重跑结果见 harness 报告。
+结办前的 `check`、双端构建与 Android 真机测试见 harness 报告。
