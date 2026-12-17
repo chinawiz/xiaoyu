@@ -306,7 +306,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'characterFieldsIncomplete': '请填写名称、人设并选择声音，检查文字是否超过长度限制。',
       'avatarUploadFailed': '照片上传失败，原图已保留。请重新提交或在高级设置中重新创建。',
       'avatarImageChanged': '照片或账号已切换，请使用当前照片重新提交。',
-      'avatarUploadUnknown': '照片上传结果未确认，请在高级设置中查询已有形象，或手动重新创建。',
+      'avatarUploadUnknown': '照片上传结果未确认，请稍后在高级设置中重新创建。',
       'avatarProcessing': '云端形象正在处理中，资料已保存。状态会自动更新，可返回首页查看。',
       'avatarFailed': '云端形象处理失败。请在高级设置中重新创建形象，或更换照片。',
       'voiceInvalid': '音色与语音模型不匹配，请重新选择。',
@@ -320,6 +320,9 @@ class AppLocalizationsZh extends AppLocalizations {
       'invalidRequest': '服务没有接受这次请求，请更新应用后重试。',
       'unsupportedMediaType': '服务没有接受这次请求的格式，请更新应用后重试。',
       'refreshRejected': '登录已过期，请重新登录。',
+      'tooManyCharacters': '角色数量已达上限。可以删除不再需要的角色后再创建。',
+      'imageTooLarge': '照片太大，服务没有接受。请换一张小一点的照片再试。',
+      'platformUnavailable': '形象服务暂时不可用，请稍后重试。',
       'other': '操作未完成，请检查网络或稍后重试。',
     });
     return '$_temp0';

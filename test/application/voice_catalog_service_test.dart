@@ -70,13 +70,38 @@ void main() {
   test(
     'an earlier delivery survives a later failure and reset clears it',
     () async {
-      api.voiceCatalog = const VoiceCatalogSnapshot(version: 'v1', voices: []);
+      api.voiceCatalog = VoiceCatalogSnapshot(
+        version: 'v1',
+        voices: const [
+          VoiceOption(
+            provider: VoiceProvider.doubao,
+            id: 'delivered-1',
+            name: '新声',
+            description: '下发',
+            languages: '英语',
+            languageSummary: '英语',
+          ),
+        ],
+      );
       expect((await service.refresh())!.version, 'v1');
       api.voicesFailure = const AppFailure('network');
       expect((await service.refresh())!.version, 'v1');
       service.reset();
       expect(ActiveVoiceCatalog.installed, isNull);
       expect(voicesFor(ViduPlatform.intl), same(intlVoices));
+    },
+  );
+
+  test(
+    'an empty delivery counts as absent; the bundled catalog keeps serving',
+    () async {
+      // A service with no words yet must not blank the picker (VOICE-01: the
+      // bundled fallback stands until a delivery holds).
+      api.voiceCatalog = const VoiceCatalogSnapshot(version: 'v0', voices: []);
+      expect((await service.refresh())!.version, 'v0');
+      expect(ActiveVoiceCatalog.installed, isNull);
+      expect(voicesFor(ViduPlatform.intl), same(intlVoices));
+      expect(voicesFor(ViduPlatform.cn), same(officialVoices));
     },
   );
 

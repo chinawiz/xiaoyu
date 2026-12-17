@@ -14,11 +14,13 @@ class VoiceCatalogService {
 
   /// Fetches the service's catalog and installs it. Answers what is now
   /// installed, or `null` when the service did not answer — then whatever was
-  /// installed before (or the bundled catalog) keeps serving the pages.
+  /// installed before (or the bundled catalog) keeps serving the pages. An
+  /// empty delivery counts as absent: it installs nothing, so a service with
+  /// no words yet cannot blank the picker.
   Future<VoiceCatalogSnapshot?> refresh() async {
     try {
       final snapshot = await _session.authorized((token) => _api.voices(token));
-      ActiveVoiceCatalog.install(snapshot);
+      if (snapshot.voices.isNotEmpty) ActiveVoiceCatalog.install(snapshot);
       return snapshot;
     } on AppFailure {
       return ActiveVoiceCatalog.installed;

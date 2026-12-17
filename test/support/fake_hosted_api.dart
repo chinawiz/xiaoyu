@@ -17,12 +17,14 @@ class FakeHostedApi implements HostedApi {
   /// The access token presented by each call that needs one, in order.
   final authorizedCalls = <String>[];
 
-  /// What `signIn` and `refresh` hand out.
+  /// What `signIn` and `refresh` hand out. The default expiry is what a
+  /// healthy service gives: good for a while, so a kept login does not renew
+  /// on every call.
   HostedTokens tokens = HostedTokens(
     accessToken: 'access-1',
     refreshToken: 'refresh-1',
     sessionId: 'session-1',
-    expiresAt: DateTime.utc(2026, 1, 1, 12, 15),
+    expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 15)),
     account: const Account(id: 'user-1', email: 'ada@example.com'),
   );
 
@@ -68,6 +70,10 @@ class FakeHostedApi implements HostedApi {
   final deleteCalls = <String>[];
   final imageUploads = <({String name, List<int> bytes})>[];
   final avatarCreations = <String>[];
+
+  /// The asset ids the fake minted for those creations, in order. A character
+  /// references the asset by this id, not by the picture it came from.
+  final createdAvatarIds = <String>[];
   final statusQueries = <String>[];
   final voicesQueries = <String>[];
   final officialQueries = <String>[];
@@ -77,7 +83,8 @@ class FakeHostedApi implements HostedApi {
   final avatarScripts = <String, List<String>>{};
 
   /// What each call fails with, once set. Unknown characters and avatars fail
-  /// with `notFound`; creating past [maxCharacters] fails with `characterLimit`.
+  /// with `notFound`; creating past [maxCharacters] fails with
+  /// `tooManyCharacters` (the contract's word for the service limit).
   Object? charactersFailure, createFailure, updateFailure, deleteFailure;
   Object? uploadImageFailure, createAvatarFailure, statusFailure;
   Object? voicesFailure, officialFailure;
@@ -86,7 +93,9 @@ class FakeHostedApi implements HostedApi {
   /// PLAN.md 第 41 行 makes five the default).
   int maxCharacters = 5;
 
-  /// What `voices` and `officialCharacters` answer: versioned catalogs.
+  /// What `voices` and `officialCharacters` answer: versioned catalogs. The
+  /// empty voice catalog is the fake's "the service has nothing to deliver":
+  /// the application layer keeps the bundled words in that case (VOICE-01).
   VoiceCatalogSnapshot voiceCatalog = const VoiceCatalogSnapshot(
     version: 'fake-voices-1',
     voices: [],
@@ -179,7 +188,7 @@ class FakeHostedApi implements HostedApi {
     // The service rejects what the client should have checked before sending.
     validateCharacterDraft(draft);
     if (charactersById.length >= maxCharacters) {
-      throw const AppFailure('characterLimit');
+      throw const AppFailure('tooManyCharacters');
     }
     // An own asset rides the state its script is at right now; a character from
     // an official source is ready through the asset the service owns (CHAR-09).
@@ -264,6 +273,7 @@ class FakeHostedApi implements HostedApi {
     avatarCreations.add(imageId);
     if (createAvatarFailure case final failure?) throw failure;
     final avatarId = 'avatar-${++_avatarsMinted}';
+    createdAvatarIds.add(avatarId);
     // The creation response itself is never readiness (CHAR-03): the first
     // query reports `created`.
     avatarScripts[avatarId] = [

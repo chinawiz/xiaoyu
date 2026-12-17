@@ -8,12 +8,12 @@ import 'package:xiaoyu/ui/core/widgets.dart';
 import 'package:xiaoyu/ui/screens.dart' show HomePanel, MePanel;
 import 'package:flutter/foundation.dart';
 
+import 'package:xiaoyu/data/local/hosted_character_cache.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
+
+import '../support/fake_hosted_api.dart';
 import '../support/fixture.dart';
 import 'layout_matrix_test.dart' show operation;
-import '../application/call_coordinator_test.dart' as fake;
-
-import 'package:xiaoyu/application/call_coordinator.dart';
-import 'package:xiaoyu/domain/models.dart';
 
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
@@ -129,11 +129,15 @@ void main() {
     await openDelete();
     await tester.tap(operation(tester, 'confirm-cancel'));
     await tester.pumpAndSettle();
-    expect(await fixture.app.local.character(companion.id), isNotNull);
+    expect(
+      await fixture.app.hostedCharacters.character(companion.id),
+      isNotNull,
+    );
     await openDelete();
     await tester.tap(find.text('确认'));
     await tester.pumpAndSettle();
-    expect(await fixture.app.local.character(companion.id), isNull);
+    // Deletion lands on the service and drops the account's cache row.
+    expect(await fixture.app.hostedCharacters.character(companion.id), isNull);
     expect(find.byKey(Key('character-image-${companion.id}')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
@@ -144,14 +148,14 @@ void main() {
       final fixture = Fixture();
       await fixture.open();
       addTearDown(fixture.close);
-      await fixture.app.credentials.save(
-        'offline-only',
-        remember: false,
-        sameAccount: false,
+      // A role whose asset never finished: the tap goes to the editor.
+      final pending = hostedCompanion.copyWith(
+        assetStatus: AssetStatuses.draft,
+        avatarId: '',
       );
-      await fixture.app.local.saveCharacter(
-        companion.copyWith(assetStatus: 'draft'),
-      );
+      final fake = fixture.app.hosted as FakeHostedApi;
+      fake.charactersById[pending.id] = pending;
+      await HostedCharacterCache(fixture.db).save('user-1', pending);
       await fixture.pump(tester);
       await tester.tap(find.byKey(Key('character-image-${companion.id}')));
       await tester.pumpAndSettle();
@@ -163,72 +167,24 @@ void main() {
     },
   );
 
-  testWidgets('home chat confirms once, starts directly and hangs up to home', (
-    tester,
-  ) async {
-    final api = fake.FakeApi();
-    final call = CallCoordinator(
-      api: api,
-      store: fake.FakeStore(),
-      signalFactory: (_, _) => fake.FakeSignal(),
-      rtcFactory: () => fake.FakeRtc(),
-      microphonePermission: () async => true,
-      queryDelays: [],
-    );
-    final fixture = Fixture(callsOverride: call);
-    await fixture.open();
-    addTearDown(fixture.close);
-    await fixture.app.credentials.save(
-      'offline-only',
-      remember: false,
-      sameAccount: false,
-    );
-    await fixture.app.local.saveCharacter(
-      companion.copyWith(credentialId: fixture.app.credentials.currentId),
-    );
-    await fixture.pump(tester);
-    await tester.tap(find.byKey(Key('character-image-${companion.id}')));
-    await tester.pumpAndSettle();
-    expect(find.byType(LiquidGlassAlertDialog), findsOneWidget);
-    expect(api.creates, 0);
-    await tester.tap(operation(tester, 'confirm-cancel'));
-    await tester.pumpAndSettle();
-    expect(api.creates, 0);
-    await tester.tap(find.byKey(Key('character-image-${companion.id}')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('确认'));
-    await tester.pumpAndSettle();
-    expect(api.creates, 1);
-    expect(call.snapshot.phase, CallPhase.connected);
-    expect(
-      fixture.container
-          .read(routerProvider)
-          .routerDelegate
-          .currentConfiguration
-          .last
-          .matchedLocation,
-      '/call',
-    );
-    await tester.tap(find.byKey(const Key('end-call')));
-    await tester.pumpAndSettle();
-    expect(
-      fixture.container
-          .read(routerProvider)
-          .routerDelegate
-          .currentConfiguration
-          .last
-          .matchedLocation,
-      '/',
-    );
-    expect(find.byKey(Key('character-image-${companion.id}')), findsOneWidget);
-    for (var i = 0; i < 20 && call.snapshot.active; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await tester.pumpAndSettle();
-    expect(call.snapshot.phase, CallPhase.ended);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'a ready companion taps to the call notice while calls have no key',
+    (tester) async {
+      final fixture = Fixture();
+      await fixture.open();
+      addTearDown(fixture.close);
+      await fixture.pump(tester);
+      // Calls still reach the platform with a key of the user's own, which this
+      // version has no way to enter; the service carries them from M4. Until
+      // then a ready companion cannot start one, whatever its picture says.
+      await tester.tap(find.byKey(Key('character-image-${companion.id}')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('此功能当前版本还不能用'), findsOneWidget);
+      expect(find.byType(LiquidGlassAlertDialog), findsNothing);
+      expect(fixture.container.read(routerProvider).state.uri.path, '/');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('role pull-down menu opens the existing editor', (tester) async {
     final fixture = Fixture();

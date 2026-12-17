@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:xiaoyu/app/app.dart';
 import 'package:xiaoyu/app/runtime.dart';
-import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 
 import '../support/fixture.dart';
@@ -14,25 +14,28 @@ import '../support/fixture.dart';
 class _PhotoController extends ScreenController {
   _PhotoController(super.runtime, String path)
     : super(pickPhoto: () async => XFile(path));
-  final images = <Character>[];
-  final results = <StreamController<Character>>[];
+  final images = <HostedCharacter>[];
+  final results = <StreamController<HostedCharacter>>[];
   final active = <bool Function()>[];
-  Character? submitted;
+  HostedCharacter? submitted;
   @override
-  Stream<Character> preparePhoto(
-    Character image,
+  Stream<HostedCharacter> preparePhoto(
+    HostedCharacter image,
     bool Function() isActive, {
     String? editId,
   }) {
     images.add(image);
     active.add(isActive);
-    final result = StreamController<Character>.broadcast();
+    final result = StreamController<HostedCharacter>.broadcast();
     results.add(result);
     return result.stream;
   }
 
   @override
-  Future<Character> submitCharacter(Character value, {String? editId}) async {
+  Future<HostedCharacter> submitCharacter(
+    HostedCharacter value, {
+    String? editId,
+  }) async {
     submitted = value;
     await saveCharacter(value, editId: editId);
     return value;
@@ -58,11 +61,6 @@ void main() {
         final fixture = Fixture();
         await fixture.open();
         addTearDown(fixture.close);
-        await fixture.app.credentials.save(
-          'offline-only-key',
-          remember: false,
-          sameAccount: false,
-        );
         final controller = _PhotoController(
           fixture.app,
           '${fixture.dir.path}/companion.png',
@@ -116,7 +114,10 @@ void main() {
           expect(selected.imagePath, isNot(first.imagePath));
           expect(controller.active.first(), isFalse);
           controller.results.first.add(
-            first.copyWith(avatarId: 'stale-a', assetStatus: 'success'),
+            first.copyWith(
+              avatarId: 'stale-a',
+              assetStatus: AssetStatuses.success,
+            ),
           );
           await tester.pump();
           expect(find.text('形象已就绪'), findsNothing);
@@ -135,8 +136,7 @@ void main() {
         controller.results.last.add(
           selected.copyWith(
             avatarId: 'current-asset',
-            credentialId: fixture.app.credentials.currentId,
-            assetStatus: 'success',
+            assetStatus: AssetStatuses.success,
           ),
         );
         await tester.pump();
@@ -158,9 +158,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.submitted!.avatarId, 'current-asset');
         expect(controller.submitted!.name, '上传时填写的名字');
-        expect(controller.submitted!.persona, '上传时填写的人设');
+        expect(controller.submitted!.prompt, '上传时填写的人设');
         expect(controller.submitted!.imagePath, selected.imagePath);
-        expect(controller.submitted!.voice, replace ? 'Serena' : 'Tina');
+        expect(controller.submitted!.voice.id, replace ? 'Serena' : 'Tina');
         expect(controller.active.last(), isFalse);
         await tester.pumpWidget(const SizedBox());
         for (final result in controller.results) {

@@ -1,17 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
+import 'package:xiaoyu/domain/models.dart' show AppFailure;
 import 'package:xiaoyu/presentation/avatar_status_sync.dart';
 
-const pending = Character(
+const pending = HostedCharacter(
   id: 'role',
+  revision: 1,
   name: 'Saved',
-  persona: 'Persona',
+  prompt: 'Persona',
   imagePath: 'photo.png',
   avatarId: 'asset',
-  credentialId: 'offline-account',
-  assetStatus: 'processing',
+  assetStatus: AssetStatuses.processing,
 );
 
 class _Fixture {
@@ -24,9 +25,9 @@ class _Fixture {
       },
     );
   }
-  String? owner = 'offline-account';
-  final queries = <Character>[];
-  Future<Character> Function(Character) query = (c) async => c;
+  String? owner = 'user-1';
+  final queries = <HostedCharacter>[];
+  Future<HostedCharacter> Function(HostedCharacter) query = (c) async => c;
   late final AvatarStatusSync sync;
   Future<void> close() async {
     sync.dispose();
@@ -49,7 +50,7 @@ void main() {
         pending.copyWith(
           id: 'second',
           avatarId: 'second-asset',
-          assetStatus: 'created',
+          assetStatus: AssetStatuses.created,
         ),
       ]);
       await tester.pump();
@@ -57,8 +58,11 @@ void main() {
       f.sync.setActive(true);
       await tester.pump();
       expect(f.queries, hasLength(2));
-      f.query = (c) async =>
-          c.copyWith(assetStatus: c.id == 'role' ? 'success' : 'failed');
+      f.query = (c) async => c.copyWith(
+        assetStatus: c.id == 'role'
+            ? AssetStatuses.success
+            : AssetStatuses.failed,
+      );
       await tester.pump(const Duration(seconds: 3));
       expect(f.queries, hasLength(4));
       await tester.pump(const Duration(minutes: 3));
@@ -90,7 +94,7 @@ void main() {
     'slow GETs never overlap and repeated stream updates do not restart them',
     (tester) async {
       final f = open();
-      final response = Completer<Character>();
+      final response = Completer<HostedCharacter>();
       f.query = (_) => response.future;
       f.sync.update([pending]);
       f.sync.setActive(true);
@@ -102,7 +106,7 @@ void main() {
       expect(f.queries, hasLength(1));
       response.complete(pending);
       await tester.pump();
-      f.query = (c) async => c.copyWith(assetStatus: 'success');
+      f.query = (c) async => c.copyWith(assetStatus: AssetStatuses.success);
       await tester.pump(const Duration(seconds: 3));
       expect(f.queries, hasLength(2));
     },
@@ -131,28 +135,33 @@ void main() {
   );
 
   testWidgets(
-    'only current-account pending assets with known IDs are queried',
+    'only pending assets with known IDs are queried, and only while signed in',
     (tester) async {
       final f = open();
       f.sync.update([
-        pending.copyWith(assetStatus: 'draft', avatarId: ''),
-        pending.copyWith(id: 'ready', assetStatus: 'success'),
-        pending.copyWith(id: 'failed', assetStatus: 'failed'),
-        pending.copyWith(id: 'upload', assetStatus: 'uploading', avatarId: ''),
-        pending.copyWith(id: 'other', credentialId: 'other-account'),
+        pending.copyWith(assetStatus: AssetStatuses.draft, avatarId: ''),
+        pending.copyWith(id: 'ready', assetStatus: AssetStatuses.success),
+        pending.copyWith(id: 'failed', assetStatus: AssetStatuses.failed),
+        pending.copyWith(
+          id: 'upload',
+          assetStatus: AssetStatuses.uploading,
+          avatarId: '',
+        ),
         pending,
       ]);
       f.sync.setActive(true);
       await tester.pump();
       expect(f.queries.map((c) => c.id), ['role']);
+      // Signed out: nothing is queried, whatever the cache last held.
       f.owner = null;
       await tester.pump(const Duration(seconds: 3));
       expect(f.queries, hasLength(1));
-      f.owner = 'other-account';
+      // The login is back; the loop starts a fresh window for the same asset.
+      f.owner = 'user-1';
       f.sync.setActive(false);
       f.sync.setActive(true);
       await tester.pump();
-      expect(f.queries.last.id, 'other');
+      expect(f.queries.last.id, 'role');
     },
   );
 
@@ -160,7 +169,7 @@ void main() {
     'deletion and photo replacement ignore late progress and stop old polling',
     (tester) async {
       final f = open();
-      final response = Completer<Character>();
+      final response = Completer<HostedCharacter>();
       f.query = (_) => response.future;
       f.sync.update([pending]);
       f.sync.setActive(true);
@@ -169,16 +178,20 @@ void main() {
         pending.copyWith(
           imagePath: 'new.png',
           avatarId: '',
-          assetStatus: 'draft',
+          assetStatus: AssetStatuses.draft,
         ),
       ]);
-      response.complete(pending.copyWith(assetStatus: 'success'));
+      response.complete(pending.copyWith(assetStatus: AssetStatuses.success));
       await tester.pump();
       await tester.pump(const Duration(seconds: 9));
       expect(f.queries, hasLength(1));
       f.query = (c) async => c;
       f.sync.update([
-        pending.copyWith(avatarId: 'new-asset', imagePath: 'new.png'),
+        pending.copyWith(
+          avatarId: 'new-asset',
+          imagePath: 'new.png',
+          assetStatus: AssetStatuses.created,
+        ),
       ]);
       await tester.pump();
       expect(f.queries, hasLength(2));
@@ -193,7 +206,7 @@ void main() {
     tester,
   ) async {
     final f = open();
-    final response = Completer<Character>();
+    final response = Completer<HostedCharacter>();
     f.query = (_) => response.future;
     f.sync.update([pending]);
     f.sync.setActive(true);

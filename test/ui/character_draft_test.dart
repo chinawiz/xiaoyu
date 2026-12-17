@@ -10,6 +10,8 @@ import 'package:xiaoyu/presentation/controllers.dart';
 
 import '../support/fixture.dart';
 
+import 'package:xiaoyu/ui/account_editor.dart' show EditorScreen;
+
 Future<void> flush(WidgetTester tester) async {
   for (var i = 0; i < 15; i++) {
     await tester.runAsync(
@@ -69,7 +71,7 @@ void main() {
     await flush(tester);
     expect(container.read(routerProvider).state.uri.path, '/');
     expect(
-      await tester.runAsync(() => fixture.app.local.watchCharacters().first),
+      await tester.runAsync(() => fixture.app.hostedCharacters.watch().first),
       hasLength(1),
     );
     expect(find.byKey(const Key('edit-save')), findsNothing);
@@ -85,12 +87,15 @@ void main() {
         find.byKey(const Key('character-name')),
         '明确保存的名字',
       );
+      // The service only accepts a character with words to speak, so the
+      // explicit save carries a persona too (PRD §13.1).
+      await tester.enterText(find.byKey(const Key('persona-input')), '明确保存的人设');
       await tester.pump();
       await tester.binding.handlePopRoute();
       await flush(tester);
       expect(find.text('保存当前修改？'), findsOneWidget);
       expect(
-        await tester.runAsync(() => fixture.app.local.watchCharacters().first),
+        await tester.runAsync(() => fixture.app.hostedCharacters.watch().first),
         hasLength(1),
       );
       await tester.tap(find.byKey(Key(action)));
@@ -106,13 +111,15 @@ void main() {
       }
       expect(container.read(routerProvider).state.uri.path, '/');
       final roles = await tester.runAsync(
-        () => fixture.app.local.watchCharacters().first,
+        () => fixture.app.hostedCharacters.watch().first,
       );
       expect(roles, hasLength(action == 'edit-save' ? 2 : 1));
       if (action == 'edit-save') {
+        // The explicit save reaches the service; the words it confirmed land
+        // in the account's cache under the id the service minted.
         expect(
-          roles!.where((c) => c.name == '明确保存的名字').single.persona,
-          isEmpty,
+          roles!.where((c) => c.name == '明确保存的名字').single.prompt,
+          '明确保存的人设',
         );
       }
       await tester.pumpWidget(const SizedBox());
@@ -126,11 +133,21 @@ void main() {
       await tester.enterText(find.byKey(const Key('character-name')), '临时');
       await tester.enterText(find.byKey(const Key('character-name')), '');
       await tester.pump();
-      await tester.binding.handlePopRoute();
-      await flush(tester);
-      expect(container.read(routerProvider).state.uri.path, '/');
       expect(
-        await tester.runAsync(() => fixture.app.local.watchCharacters().first),
+        find.byType(EditorScreen),
+        findsOneWidget,
+        reason: 'editor still open before pop',
+      );
+      expect(tester.takeException(), isNull, reason: 'no exception before pop');
+      await tester.tap(find.byKey(const Key('page-back')));
+      await flush(tester);
+      expect(
+        container.read(routerProvider).state.uri.path,
+        '/',
+        reason: 'pop must return home',
+      );
+      expect(
+        await tester.runAsync(() => fixture.app.hostedCharacters.watch().first),
         hasLength(1),
       );
       await tester.pumpWidget(const SizedBox());
@@ -149,10 +166,10 @@ void main() {
         await tester.tap(find.byKey(const Key('upload-photo')));
         await flush(tester);
         final before = await tester.runAsync(
-          () => fixture.app.local.watchCharacters().first,
+          () => fixture.app.hostedCharacters.watch().first,
         );
         expect(before, hasLength(1));
-        expect(before!.single.imagePath, companion.imagePath);
+        expect(before!.single.imagePath, hostedCompanion.imagePath);
         await tester.pump();
         await tester.binding.handlePopRoute();
         await flush(tester);
@@ -161,9 +178,12 @@ void main() {
         await flush(tester);
         expect(container.read(routerProvider).state.uri.path, '/');
         final after = await tester.runAsync(
-          () => fixture.app.local.watchCharacters().first,
+          () => fixture.app.hostedCharacters.watch().first,
         );
-        expect(after!.single.toJson(), companion.toJson());
+        expect(after!.single.toJson(), hostedCompanion.toJson());
+        // The discarded photo's preparation loop keeps one bounded tick; let
+        // it fire so the tree is disposed with no timer in flight.
+        await tester.pump(const Duration(seconds: 3));
         await tester.pumpWidget(const SizedBox());
       },
     );

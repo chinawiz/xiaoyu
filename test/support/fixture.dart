@@ -11,10 +11,12 @@ import 'package:xiaoyu/application/call_coordinator.dart';
 import 'package:xiaoyu/app/locale_controller.dart';
 import 'package:xiaoyu/app/runtime.dart' as runtime;
 import 'package:xiaoyu/data/local/database.dart';
+import 'package:xiaoyu/data/local/hosted_character_cache.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/data/services/vidu_api.dart';
 import 'package:xiaoyu/data/services/secure_login_store.dart';
 import 'package:xiaoyu/domain/hosted_account.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/domain/hosted_ports.dart';
 import 'package:xiaoyu/domain/language.dart';
 import 'package:xiaoyu/domain/models.dart' as domain;
@@ -37,6 +39,20 @@ const companion = domain.Character(
   avatarId: 'offline-asset',
   credentialId: 'offline-account',
   assetStatus: 'success',
+  summary: 'A quiet moment, a familiar voice.',
+  imagePath: 'companion.png',
+);
+
+/// The same companion as the hosted service holds it: the row the pages read
+/// (CHAR-05). Saved into the cache and listed by the fake service, so edits
+/// patch instead of create and the home pull keeps it.
+const hostedCompanion = HostedCharacter(
+  id: 'fixture-character',
+  revision: 1,
+  name: '小遇',
+  prompt: 'A kind companion.',
+  avatarId: 'offline-asset',
+  assetStatus: AssetStatuses.success,
   summary: 'A quiet moment, a familiar voice.',
   imagePath: 'companion.png',
 );
@@ -157,11 +173,16 @@ class Fixture {
     // Before the first frame, as the app does, so the first page is chosen with the
     // kept login in mind.
     await app.account.restore();
-    if (!empty) {
-      await local.saveCharacter(
-        companion.copyWith(
-          name: longContent ? '这是一个很长的角色名字 Long Companion' : null,
-        ),
+    if (!empty && signedIn) {
+      // The companion lives on the hosted side: listed by the fake service and
+      // kept in the account's cache, exactly as a confirmed save would leave it.
+      final fake = hosted as FakeHostedApi;
+      fake.charactersById[hostedCompanion.id] = hostedCompanion;
+      await HostedCharacterCache(db).save(
+        account.id,
+        longContent
+            ? hostedCompanion.copyWith(name: '这是一个很长的角色名字 Long Companion')
+            : hostedCompanion,
       );
     }
     app.calls.snapshot = domain.CallSnapshot(
@@ -198,13 +219,14 @@ class Fixture {
                 ],
         ),
         presenceAnimationProvider.overrideWithValue(false),
-        runtime.charactersProvider.overrideWith(
-          (ref) => state == 'loading'
-              ? const Stream.empty()
-              : state == 'error'
-              ? Stream.error(const domain.AppFailure('storage'))
-              : local.watchCharacters(),
-        ),
+        // The data state reads the real hosted flow: the account's cache as the
+        // repository watches it. Only the synthetic states stand in for it.
+        if (state == 'loading' || state == 'error')
+          runtime.charactersProvider.overrideWith(
+            (ref) => state == 'loading'
+                ? const Stream<List<HostedCharacter>>.empty()
+                : Stream.error(const domain.AppFailure('storage')),
+          ),
         historyProvider.overrideWith(
           (ref) => Stream.value(
             empty

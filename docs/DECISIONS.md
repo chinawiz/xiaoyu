@@ -701,3 +701,30 @@ Character 在既有 config JSON 增加 voiceProvider，旧记录默认为 qwen_o
 - **取证说明**：简中截图里首页卡片名"Review role one/two"为英文，是截图时注入的离线假目录数据（避免真实外网请求），不是本地化缺陷；真实目录由后端下发（VOICE-01、CHAR-09）。
 
 验证：本条只改 `docs/DECISIONS.md` 与新增 `docs/images/gate-review-2026-12-17/` 四张 PNG，无生产代码改动；以 `dart run tool/harness.dart check` 通过为准。
+
+## 2026-12-17：角色/形象/音色的 UI 数据流切到托管服务栈
+
+范围：`AppRuntime`/`ScreenController` 与首页、编辑页、`AvatarStatusSync` 的角色读写全部改走 `HostedCharacterRepository`（CHAR-05/10/11/12、ID-01/02/03 由仓库层保证，UI 不重实现）；`VoiceCatalogService.refresh` 经 `hostedCatalogSyncProvider` 在登录变化时拉取角色列表与音色目录。依据：docs/DECISIONS.md 2026-12-16 "M3 离线可做部分" 既定切接方案；contracts/openapi.yaml 角色组契约与 wenyan_api 生成客户端已落地（前一任务，测试全绿）。替代方案（继续读写 V1 `CharacterRepository`）否决：服务是权威（CHAR-05），V1 端口没有任何可用的 Vidu 凭证。
+
+决定与理由：
+
+- **域模型并行不动**。旧 `Character`（lib/domain/models.dart）保留给 V1 通话路径（CallCoordinator/历史快照仍是 M4 前形状），UI 不再读其 `memory`/`credentialId` 字段；`Portrait` 改收图片路径字符串，因为托管端没有 `sourceImageUrl`，官方推荐角色在服务端持有图片（CHAR-09）。
+- **`charactersProvider` 挂账号 ID**。提供者在登录变化时重开缓存流（登录页态时它曾订阅在空流上）；`hostedCatalogSyncProvider` 只在"行动账号变化"时重拉列表与音色，不被令牌续换触发的登录事件重入（否则一次续期事件重拉一次）。`AvatarStatusSync` 的 owner 即会话账号 ID（DECISIONS 2026-12-16 既定）。
+- **矩阵删除 `assets` 页并下线编辑页"已有形象"**（harness.yaml `matrix.pages`、`AssetPicker` 类）。依据：契约（contracts/openapi.yaml 角色/形象组）没有"列出账号已有形象资产"的端点，V1 的 `existing()` 走 Vidu 凭证直连，托管栈无数据来源；保留入口等于提供一个必然失败的按钮。替代方案（保留按钮+固定假数据）否决：伪造服务能力。受影响的 `avatarUploadUnknown` 文案同步改为不再指向"查询已有形象"。此为默认矩阵的调整，依据记录于本条。
+- **空音色目录视为"没有交付"**。`VoiceCatalogService.refresh` 只安装非空快照：服务端一个空目录不应清空页面音色（VOICE-01，PLAN.md 第 231 行打包兜底），新增测试覆盖。
+- **错误码补三条**：`tooManyCharacters`/`imageTooLarge`/`platformUnavailable` 进 `app_zh.arb`/`app_en.arb`（语气按 PRD §21：稍后重试、不指责、不暗示用户去 Vidu），`flutter gen-l10n` 重新生成。
+- **离线集成测试用进程内 `FakeHostedApi` 而非本地 HTTP stub**。理由：该测试本来就用 `FakeHostedApi` 顶登录，fake 已实现十个真实方法并通过契约形状测试；本地 HTTP stub 会在第二处复刻同一契约，多一层进程编排却不增加覆盖。SQLite 恢复段落改在托管缓存表上断言，V1 表段落保留（表还在，恢复行为未变）。
+
+验证：全量 `flutter test` 994 项通过（含布局矩阵与既有黄金图——编辑页可见布局未变，黄金图零更新）；`dart analyze` 无告警；`flutter gen-l10n` 通过。harness `check`/`build`/`device` 证据见任务报告。
+
+## 2026-12-17：设备证据补齐时的两处修正（UI 切接任务收尾）
+
+来源：设备冒烟测试（Redmi K30 5G，38796745）解锁后首次真实运行暴露的问题，按用户"继续"指令处理。
+
+- **冒烟测试断言用错 id 语义。** `integration_test/offline_smoke_test.dart` 把 `hostedApi.avatarCreations.single`（fake 记录的**原图 id**，如 `image-1`）当作形象资产 id 去比对缓存角色的 `avatarId`（真实资产 id，如 `avatar-1`），永不匹配。应用行为本身正确：角色引用的是资产 id（CHAR-03/12 的资产语义）。修法：fake 新增 `createdAvatarIds`（fake 铸造的资产 id 列表），测试改用它比对；`avatarCreations` 维持图片 id 语义，其余使用点不动。
+- **harness 设备超时从 300 秒提到 900 秒**（harness.yaml `timeouts_seconds.device`，与 `build` 的 900 对齐）。依据：设备流包含增量 assembleDebug（实测 126–255 秒，改树后更慢）+ 安装（约 11 秒）+ 测试（约 5 分钟内），300 秒装不下，连续两次 `blocked`（本文件 2026-12-16 已有冷构建超限的前例）。`check`/`build` 门槛不变。
+- **其余**：失败诊断靠把缓存内容写进断言 reason 拿到数据后定位；设备运行 `device-android: passed (0)`（build/harness/runs/1797510053577513，exit 0）。`device.ios` 仍无设备未验证；`visualReview` 待用户过目切接后的界面。
+
+## 2026-12-17：UI 切接任务经用户授权结办
+
+来源：用户对结办方式的答复"授权结办（推荐）"（2026-12-17）。结办时状态：`code`、`build.android`、`build.ios`、`device.android`（Redmi K30 5G 真机冒烟，build/harness/runs/1797510053577513）、`skillLoading` 均在最终树上通过（check 1797510464408741、build 1797511306720654）；`device.ios` 无 iPhone 未验证；`visualReview`/`glassRefraction`/`realVideoComposition` 为 ui 类门控写死的 unverified——切接只换数据流、可见布局零变更（黄金图零更新），但正式过目仍属用户，未记通过。没有把任何一项记成超过实际的通过。

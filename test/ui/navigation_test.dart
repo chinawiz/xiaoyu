@@ -111,6 +111,8 @@ void main() {
     await fixture.pump(tester, route: '/edit/fixture-character');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '尚未保存的名字');
+    // The service only accepts a save with words to speak (PRD §13.1).
+    await tester.enterText(find.byKey(const Key('persona-input')), '尚未保存的人设');
     await tester.pump();
     final back = find.byKey(const Key('page-back'));
     expect(ModalRoute.of(tester.element(back))!.popGestureEnabled, isFalse);
@@ -127,7 +129,10 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-save')));
     await tester.pumpAndSettle();
     expect(fixture.container.read(routerProvider).state.uri.path, '/');
-    expect((await fixture.app.local.character(companion.id))!.name, '尚未保存的名字');
+    expect(
+      (await fixture.app.hostedCharacters.character(companion.id))!.name,
+      '尚未保存的名字',
+    );
     await tester.pumpWidget(const SizedBox());
     debugDefaultTargetPlatformOverride = null;
   });

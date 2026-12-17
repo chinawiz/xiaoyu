@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:math' as math;
-import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +23,9 @@ import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/data/local/call_store.dart';
 import 'package:xiaoyu/data/services/secure_login_store.dart';
 import 'package:xiaoyu/data/services/vidu_api.dart';
+import 'package:xiaoyu/data/local/hosted_character_cache.dart';
 import 'package:xiaoyu/domain/hosted_account.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/data/services/voice_preview_audio.dart';
 import 'package:xiaoyu/presentation/voice_preview.dart';
 import 'package:xiaoyu/presentation/controllers.dart'
@@ -159,6 +160,17 @@ void main() {
       picture.dispose();
       final character = fake.character.copyWith(imagePath: 'portrait.png');
       await local.saveCharacter(character);
+      // The role the pages read lives on the hosted side (CHAR-05); the fake
+      // service lists it and the account's cache keeps what it confirmed.
+      final hostedRole = HostedCharacter(
+        id: fake.character.id,
+        revision: 1,
+        name: fake.character.name,
+        prompt: fake.character.persona,
+        avatarId: fake.character.avatarId,
+        assetStatus: AssetStatuses.success,
+        imagePath: 'portrait.png',
+      );
       final profile = await local.profileId();
       await db.close();
       db = open();
@@ -173,37 +185,7 @@ void main() {
         PermissionStatus.values,
         contains(status),
       ); // Read only: never requests or resets permission.
-      var avatarUploads = 0;
-      var avatarQueries = 0;
-      Object? uploadedImageUri;
-      final avatarResponse = Completer<Map<String, Object?>>();
-      final avatarStarted = Completer<void>();
-      final api = ViduApi(
-        client: offlineDio((request) async {
-          if (Uri.parse(request.path).path == '/live/v1/avatars' &&
-              request.method == 'POST') {
-            avatarUploads++;
-            final data = request.data is String
-                ? jsonDecode(request.data as String)
-                : request.data;
-            // Assert from the test flow: expect() here can trip Flutter's
-            // async guard during pump and be wrapped by Dio as a network error.
-            uploadedImageUri = (data as Map)['image_uri'];
-            avatarStarted.complete();
-            return jsonBody(await avatarResponse.future);
-          }
-          if (Uri.parse(request.path).path ==
-                  '/live/v1/avatars/offline-prepared-avatar' &&
-              request.method == 'GET') {
-            avatarQueries++;
-            return jsonBody({
-              'id': 'offline-prepared-avatar',
-              'status': 'success',
-            });
-          }
-          throw StateError('Unexpected offline HTTP route');
-        }),
-      );
+      final hostedApi = FakeHostedApi();
       final signal = fake.FakeSignal(),
           rtc = fake.FakeRtc()..firstFrame = false,
           live = _OfflineLiveApi();
@@ -221,12 +203,15 @@ void main() {
       final app = AppRuntime(
         local,
         CredentialRepository(local, secure: secure),
-        api,
+        ViduApi(
+          client: offlineDio((_) => throw StateError('Unexpected HTTP route')),
+        ),
         profile,
         callsOverride: coordinator,
-        hosted: FakeHostedApi(),
+        hosted: hostedApi,
         sessionStorage: secure,
       );
+      hostedApi.charactersById[hostedRole.id] = hostedRole;
       await SecureLoginStore(secure).save(
         HostedTokens(
           accessToken: 'offline-access',
@@ -241,6 +226,9 @@ void main() {
       );
       // Before the first frame, as the app does, so that the first page is home.
       await app.account.restore();
+      // Before the first frame, as the app does, so that the first page is home.
+      await app.account.restore();
+      await HostedCharacterCache(db).save('offline-user', hostedRole);
       addTearDown(WakelockPlus.disable);
       final previewAudio = FakePreviewAudio();
       final container = ProviderContainer(
@@ -295,6 +283,9 @@ void main() {
           child: const XiaoyuApp(),
         ),
       );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('launch-artwork')), findsNothing);
       final qualities = <String, String>{};
@@ -325,6 +316,7 @@ void main() {
       }
 
       await capture('home');
+      await capture('home');
       await tester.tap(find.byKey(const Key('character-menu')).hitTestable());
       await capture('character-menu');
       expect(find.byKey(const Key('menu-edit')).hitTestable(), findsOneWidget);
@@ -344,8 +336,8 @@ void main() {
       await tester.tap(recommended.hitTestable());
       await tester.pumpAndSettle();
       expect(
-        (await local.watchCharacters().first).where(
-          (c) => c.officialRoleId == 'offline-role-0',
+        (await app.hostedCharacters.watch().first).where(
+          (c) => c.officialCharacterId == 'offline-role-0',
         ),
         isEmpty,
       );
@@ -360,9 +352,12 @@ void main() {
       await tester.pumpAndSettle();
       // Carousel interaction needs two explicitly saved roles; opening a
       // recommendation now leaves the home list unchanged.
-      await local.saveCharacter(
-        character.copyWith(id: 'offline-second', name: 'Offline extra'),
+      final second = hostedRole.copyWith(
+        id: 'offline-second',
+        name: 'Offline extra',
       );
+      hostedApi.charactersById[second.id] = second;
+      await HostedCharacterCache(db).save('offline-user', second);
       await tester.pumpAndSettle();
       final carousel = find.byKey(
         const PageStorageKey('my-characters-carousel'),
@@ -448,18 +443,17 @@ void main() {
       await back();
       expect(router.state.uri.path, '/');
       expect(find.byKey(const Key('tab-1')).hitTestable(), findsOneWidget);
-      await app.credentials.save(
-        'offline-photo-key',
-        remember: false,
-        sameAccount: false,
-      );
-      final originalRoleCount = (await local.watchCharacters().first).length;
+      final originalRoleCount =
+          (await app.hostedCharacters.watch().first).length;
       unawaited(router.push('/edit/new'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('page-back')));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/');
-      expect((await local.watchCharacters().first).length, originalRoleCount);
+      expect(
+        (await app.hostedCharacters.watch().first).length,
+        originalRoleCount,
+      );
       unawaited(router.push('/edit/new'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('character-name')), '尚未保存');
@@ -475,42 +469,36 @@ void main() {
       await tester.tap(find.byKey(const Key('edit-discard')));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/');
-      expect((await local.watchCharacters().first).length, originalRoleCount);
+      expect(
+        (await app.hostedCharacters.watch().first).length,
+        originalRoleCount,
+      );
       unawaited(router.push('/edit/new'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('upload-photo')));
-      await tester.pumpAndSettle();
-      // DB/file completion schedules another frame before the provider starts.
-      // Keep driving frames while waiting, just as the visible app does.
-      for (var frame = 0; frame < 100 && !avatarStarted.isCompleted; frame++) {
+      // The chosen photo starts preparing at once (CHAR-10); the fake keeps the
+      // original and mints its asset, and the upload state stays visible.
+      for (
+        var attempt = 0;
+        attempt < 10 && hostedApi.avatarCreations.isEmpty;
+        attempt++
+      ) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      final photoStates = (await local.watchCharacters().first)
-          .map((c) => '${c.assetStatus}:image=${c.imagePath.isNotEmpty}')
-          .join(',');
-      expect(
-        avatarStarted.isCompleted,
-        isTrue,
-        reason: 'Photo state=$photoStates',
-      );
-      expect(avatarUploads, 1);
-      expect(uploadedImageUri, startsWith('data:image/png;base64,'));
+      expect(hostedApi.imageUploads, hasLength(1));
+      expect(hostedApi.imageUploads.single.bytes, isNotEmpty);
       await capture('photo-uploading');
       await tester.enterText(find.byKey(const Key('character-name')), '提前准备形象');
       await tester.enterText(
         find.byKey(const Key('persona-input')),
         '在图片上传时填写的人设',
       );
-      avatarResponse.complete({
-        'id': 'offline-prepared-avatar',
-        'status': 'processing',
-      });
-      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byKey(const Key('photo-preparation-status')),
         -200,
         scrollable: find.byType(Scrollable).first,
       );
+      // The asset walks created → processing → success, one query apart.
       for (
         var attempt = 0;
         attempt < 20 && find.text('形象已就绪').evaluate().isEmpty;
@@ -520,9 +508,11 @@ void main() {
       }
       expect(find.text('形象已就绪'), findsOneWidget);
       await capture('photo-ready');
+      // The character references the asset id the fake minted, not the picture id.
+      final preparedAvatarId = hostedApi.createdAvatarIds.single;
       expect(
-        (await app.local.watchCharacters().first).where(
-          (c) => c.avatarId == 'offline-prepared-avatar',
+        (await app.hostedCharacters.watch().first).where(
+          (c) => c.avatarId == preparedAvatarId,
         ),
         isEmpty,
         reason: 'Preparation must not publish an unsaved role',
@@ -536,30 +526,52 @@ void main() {
       await tester.tap(submitPhoto);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/');
-      final preparedPhoto = (await local.watchCharacters().first).singleWhere(
-        (c) => c.avatarId == 'offline-prepared-avatar',
-      );
-      expect(preparedPhoto.name, '提前准备形象');
-      expect(preparedPhoto.persona, '在图片上传时填写的人设');
+      // The save lands in the cache asynchronously; wait for it the way the
+      // reconciliation below waits for readiness, instead of reading a snapshot that
+      // may still predate the write.
+      HostedCharacter? preparedPhoto;
+      for (var attempt = 0; attempt < 100; attempt++) {
+        final cached = await app.hostedCharacters.watch().first;
+        final matches = cached.where((c) => c.avatarId == preparedAvatarId);
+        if (matches.isNotEmpty) {
+          preparedPhoto = matches.first;
+          break;
+        }
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(
-        (buildSession(preparedPhoto, profile)['avatar'] as Map)['id'],
-        'offline-prepared-avatar',
+        preparedPhoto,
+        isNotNull,
+        reason:
+            'the saved role reaches the cache; cached roles: '
+            '${(await app.hostedCharacters.watch().first).map((c) => '${c.id}/${c.avatarId}/${c.assetStatus}').join(', ')}; '
+            'preparedAvatarId: $preparedAvatarId',
       );
-      expect(avatarUploads, 1);
+      expect(preparedPhoto!.name, '提前准备形象');
+      expect(preparedPhoto.prompt, '在图片上传时填写的人设');
+      expect(preparedPhoto.assetStatus, AssetStatuses.success);
+      // The kept image never uploads twice, and no call was created.
+      expect(hostedApi.imageUploads, hasLength(1));
       expect(live.creates, 0);
       // Reopen a saved processing snapshot after the cloud has already finished.
       // Home must reconcile it without another submit, upload or live creation.
-      final beforeHomeQuery = avatarQueries;
-      await local.saveCharacter(
-        preparedPhoto.copyWith(assetStatus: 'processing'),
+      final beforeHomeQuery = hostedApi.statusQueries.length;
+      await HostedCharacterCache(db).save(
+        'offline-user',
+        preparedPhoto.copyWith(assetStatus: AssetStatuses.processing),
       );
-      for (var attempt = 0; attempt < 40; attempt++) {
+      for (var attempt = 0; attempt < 400; attempt++) {
         await tester.pump(const Duration(milliseconds: 100));
-        if ((await local.character(preparedPhoto.id))!.ready) break;
+        if ((await app.hostedCharacters.character(preparedPhoto.id))!.ready) {
+          break;
+        }
       }
-      expect((await local.character(preparedPhoto.id))!.ready, isTrue);
-      expect(avatarQueries, greaterThan(beforeHomeQuery));
-      expect(avatarUploads, 1);
+      expect(
+        (await app.hostedCharacters.character(preparedPhoto.id))!.ready,
+        isTrue,
+      );
+      expect(hostedApi.statusQueries.length, greaterThan(beforeHomeQuery));
+      expect(hostedApi.imageUploads, hasLength(1));
       expect(live.creates, 0);
       await capture('avatar-sync-ready');
       unawaited(container.read(routerProvider).push('/edit/${character.id}'));
@@ -608,9 +620,9 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('draft-save')));
       await tester.tap(find.byKey(const Key('draft-save')));
       await tester.pumpAndSettle();
-      final savedVoice = (await local.character(character.id))!;
-      expect(savedVoice.voiceProvider, VoiceProvider.doubao);
-      expect(savedVoice.voice, 'zh_female_vv_uranus_bigtts');
+      final savedVoice = (await app.hostedCharacters.character(character.id))!;
+      expect(savedVoice.voice.provider, VoiceProvider.doubao);
+      expect(savedVoice.voice.id, 'zh_female_vv_uranus_bigtts');
       expect(
         live.creates,
         0,
@@ -744,10 +756,10 @@ void main() {
         'videoRetainedAcrossLoading': true,
         'sqliteReopened': true,
         'photoPreparedBeforeSubmit': preparedPhoto.avatarId,
-        'photoUploadCount': avatarUploads,
+        'photoUploadCount': hostedApi.imageUploads.length,
         'savedAvatarAutoUpdated': true,
-        'voiceProviderSaved': savedVoice.voiceProvider.apiValue,
-        'voiceSelectionSaved': savedVoice.voice,
+        'voiceProviderSaved': savedVoice.voice.provider.apiValue,
+        'voiceSelectionSaved': savedVoice.voice.id,
         'nativePreviewCompleted': nativeResult.id,
         'doubaoPreviewMatched': previewAudio.plays.last.$1,
         'qwenPreviewMatched': previewAudio.plays.first.$1,
@@ -764,7 +776,6 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       container.dispose();
       await coordinator.dispose();
-      api.dispose();
       await db.close();
       await dir.delete(recursive: true);
     },

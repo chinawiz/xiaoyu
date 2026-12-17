@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/app/app.dart';
-import 'package:xiaoyu/data/services/vidu_api.dart';
-import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/data/local/hosted_character_cache.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 
+import '../support/fake_hosted_api.dart';
 import '../support/fixture.dart';
 
-class _Api extends ViduApi {
-  String status = 'processing';
+class _Hosted extends FakeHostedApi {
+  String status = AssetStatuses.processing;
   int queries = 0;
   @override
-  Future<Json> avatar(Credential c, String id) async {
+  Future<AvatarStatusReport> avatarStatus(
+    String accessToken,
+    String avatarId,
+  ) async {
     queries++;
-    return {'id': id, 'status': status};
+    return AvatarStatusReport(avatarId: avatarId, status: status);
   }
 }
 
@@ -26,28 +30,23 @@ Future<void> _flush(WidgetTester tester) async {
 }
 
 void main() {
-  Future<({Fixture fixture, _Api api, Character pending})> open(
+  Future<({Fixture fixture, _Hosted api, HostedCharacter pending})> open(
     WidgetTester tester,
   ) async {
-    final api = _Api();
-    final fixture = Fixture(apiOverride: api);
+    final api = _Hosted();
+    final fixture = Fixture(hosted: api);
     await fixture.open();
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await fixture.close();
     });
-    await fixture.app.credentials.save(
-      'offline-only-key',
-      remember: false,
-      sameAccount: false,
-    );
-    final pending = companion.copyWith(
+    final pending = hostedCompanion.copyWith(
       name: 'Saved companion',
       summary: '',
-      credentialId: fixture.app.credentials.currentId,
-      assetStatus: 'processing',
+      assetStatus: AssetStatuses.processing,
     );
-    await fixture.app.local.saveCharacter(pending);
+    api.charactersById[pending.id] = pending;
+    await HostedCharacterCache(fixture.db).save('user-1', pending);
     await fixture.pump(tester);
     await _flush(tester);
     return (fixture: fixture, api: api, pending: pending);
@@ -59,14 +58,14 @@ void main() {
       final data = await open(tester);
       expect(find.text('形象处理中'), findsOneWidget);
       expect(data.api.queries, 1);
-      data.api.status = 'success';
+      data.api.status = AssetStatuses.success;
       await tester.pump(const Duration(seconds: 3));
       await _flush(tester);
       expect(find.text('形象已就绪'), findsOneWidget);
       expect(find.text('形象处理中'), findsNothing);
       expect(
         (await tester.runAsync(
-          () => data.fixture.app.local.character(data.pending.id),
+          () => data.fixture.app.hostedCharacters.character(data.pending.id),
         ))!.ready,
         isTrue,
       );
@@ -87,13 +86,13 @@ void main() {
         find.byKey(const Key('character-name')),
         'Unsaved name',
       );
-      data.api.status = 'success';
+      data.api.status = AssetStatuses.success;
       await tester.pump(const Duration(seconds: 3));
       await _flush(tester);
       final saved = (await tester.runAsync(
-        () => data.fixture.app.local.character(data.pending.id),
+        () => data.fixture.app.hostedCharacters.character(data.pending.id),
       ))!;
-      expect(saved.assetStatus, 'success');
+      expect(saved.assetStatus, AssetStatuses.success);
       expect(saved.name, 'Saved companion');
       await tester.binding.handlePopRoute();
       await _flush(tester);
@@ -126,7 +125,7 @@ void main() {
       final beforeResume = data.api.queries;
       await tester.pump(const Duration(seconds: 15));
       expect(data.api.queries, beforeResume);
-      data.api.status = 'success';
+      data.api.status = AssetStatuses.success;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

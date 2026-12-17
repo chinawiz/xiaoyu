@@ -5,7 +5,8 @@ import 'package:wenyan_api/wenyan_api.dart' as api;
 import '../../domain/hosted_account.dart';
 import '../../domain/hosted_character.dart';
 import '../../domain/hosted_ports.dart';
-import '../../domain/voice_catalog.dart' show VoiceCatalogSnapshot;
+import '../../domain/voice_catalog.dart'
+    show VoiceCatalogSnapshot, VoiceOption, VoiceProvider;
 import '../../domain/models.dart';
 
 /// Talks to the hosted service through the client generated from its API contract
@@ -152,62 +153,237 @@ class HostedClient implements HostedApi {
     );
   }
 
-  // The characters-and-assets calls have no contract yet: the endpoints are
-  // under review in docs/BACKEND_CONTRACT_PROPOSAL.md §2, and contracts/ is the
-  // service repository's to extend. Nothing here may pretend an answer for a
-  // call the contract has not promised, so each of them refuses loudly until
-  // the reviewed contract lands and the generated client carries it (契约落地后
-  // 复核：那时逐一换成对生成客户端的读取).
-  Never _contractPending() => throw const AppFailure('contractPending');
+  // The characters-and-assets calls, over the generated client from the
+  // reviewed contract (contracts/openapi.yaml, 角色 group). Each one sends what
+  // the contract's request body spells and reads the answer through the domain
+  // types; a refusal the service names comes back by that name.
 
   @override
-  Future<List<HostedCharacter>> characters(String accessToken) =>
-      _contractPending();
+  Future<List<HostedCharacter>> characters(String accessToken) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken)).listCharacters(),
+      (answer, status) => switch (answer) {
+        api.ListCharactersResponse200(:final body) =>
+          body.characters.map(_characterOf).toList(),
+        api.ListCharactersResponse401(:final body) ||
+        api.ListCharactersResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
   Future<HostedCharacter> createCharacter(
     String accessToken,
     CharacterDraft draft,
-  ) => _contractPending();
+  ) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken)).createCharacter(
+        // The app keeps an unset optional field as ''; the contract's create
+        // body carries only what is set, so an empty field is left out rather
+        // than sent as an empty word.
+        body: api.CharacterWrite(
+          name: draft.name,
+          summary: _optional(draft.summary),
+          prompt: draft.prompt,
+          openingPrompt: _optional(draft.openingPrompt),
+          actionStyle: _optional(draft.actionStyle),
+          voice: api.VoiceSelection(
+            provider: _providerApiOf(draft.voice.provider),
+            voiceId: draft.voice.id,
+          ),
+          avatarId: _optional(draft.avatarId),
+          officialCharacterId: _optional(draft.officialCharacterId),
+        ),
+      ),
+      (answer, status) => switch (answer) {
+        api.CreateCharacterResponse200(:final body) => _characterOf(body),
+        api.CreateCharacterResponse400(:final body) ||
+        api.CreateCharacterResponse401(:final body) ||
+        api.CreateCharacterResponse404(:final body) ||
+        api.CreateCharacterResponse415(:final body) ||
+        api.CreateCharacterResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
-  Future<HostedCharacter> character(String accessToken, String id) =>
-      _contractPending();
+  Future<HostedCharacter> character(String accessToken, String id) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken)).getCharacter(id: id),
+      (answer, status) => switch (answer) {
+        api.GetCharacterResponse200(:final body) => _characterOf(body),
+        api.GetCharacterResponse401(:final body) ||
+        api.GetCharacterResponse404(:final body) ||
+        api.GetCharacterResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
   Future<HostedCharacter> updateCharacter(
     String accessToken,
     String id,
     CharacterPatch patch,
-  ) => _contractPending();
+  ) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken)).editCharacter(
+        id: id,
+        // Sparse, as the contract's edit receives it: a field left `null` here
+        // is left out of the body and the service keeps its own. The patch's
+        // `officialCharacterId` has no counterpart — the official source is
+        // fixed at creation — so it is never sent.
+        body: api.CharacterEdit(
+          name: patch.name,
+          summary: patch.summary,
+          prompt: patch.prompt,
+          openingPrompt: patch.openingPrompt,
+          actionStyle: patch.actionStyle,
+          voice: patch.voice == null
+              ? null
+              : api.VoiceSelection(
+                  provider: _providerApiOf(patch.voice!.provider),
+                  voiceId: patch.voice!.id,
+                ),
+          avatarId: patch.avatarId,
+        ),
+      ),
+      (answer, status) => switch (answer) {
+        api.EditCharacterResponse200(:final body) => _characterOf(body),
+        api.EditCharacterResponse400(:final body) ||
+        api.EditCharacterResponse401(:final body) ||
+        api.EditCharacterResponse404(:final body) ||
+        api.EditCharacterResponse415(:final body) ||
+        api.EditCharacterResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
-  Future<void> deleteCharacter(String accessToken, String id) =>
-      _contractPending();
+  Future<void> deleteCharacter(String accessToken, String id) async {
+    _requireAddress();
+    await _read(
+      api.CharacterApi(_carrying(accessToken)).deleteCharacter(id: id),
+      (answer, status) => switch (answer) {
+        api.DeleteCharacterResponse204() => null,
+        api.DeleteCharacterResponse401(:final body) ||
+        api.DeleteCharacterResponse404(:final body) ||
+        api.DeleteCharacterResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
   Future<String> uploadImage(
     String accessToken, {
     required String name,
     required List<int> bytes,
-  }) => _contractPending();
+  }) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken))
+          .uploadImage(body: _imageBody(name, bytes)),
+      (answer, status) => switch (answer) {
+        api.UploadImageResponse200(:final body) => body.id,
+        api.UploadImageResponse400(:final body) ||
+        api.UploadImageResponse401(:final body) ||
+        api.UploadImageResponse413(:final body) ||
+        api.UploadImageResponse415(:final body) ||
+        api.UploadImageResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
-  Future<CreatedAvatar> createAvatar(String accessToken, String imageId) =>
-      _contractPending();
+  Future<CreatedAvatar> createAvatar(String accessToken, String imageId) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken))
+          .createAvatar(body: api.AvatarCreate(imageId: imageId)),
+      (answer, status) => switch (answer) {
+        api.CreateAvatarResponse200(:final body) => CreatedAvatar(
+          avatarId: body.avatarId,
+          status: _statusWord(body.status),
+        ),
+        api.CreateAvatarResponse400(:final body) ||
+        api.CreateAvatarResponse401(:final body) ||
+        api.CreateAvatarResponse415(:final body) ||
+        api.CreateAvatarResponse500(:final body) ||
+        api.CreateAvatarResponse503(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
   Future<AvatarStatusReport> avatarStatus(
     String accessToken,
     String avatarId,
-  ) => _contractPending();
+  ) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken)).getAvatarStatus(id: avatarId),
+      (answer, status) => switch (answer) {
+        api.GetAvatarStatusResponse200(:final body) => AvatarStatusReport(
+          avatarId: body.avatarId,
+          status: _statusWord(body.status),
+          failureReason: body.failureReason ?? '',
+        ),
+        api.GetAvatarStatusResponse401(:final body) ||
+        api.GetAvatarStatusResponse404(:final body) ||
+        api.GetAvatarStatusResponse500(:final body) ||
+        api.GetAvatarStatusResponse503(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
-  Future<OfficialCharacterCatalog> officialCharacters(String accessToken) =>
-      _contractPending();
+  Future<OfficialCharacterCatalog> officialCharacters(
+    String accessToken,
+  ) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken)).listOfficialCharacters(),
+      (answer, status) => switch (answer) {
+        api.ListOfficialCharactersResponse200(:final body) =>
+          OfficialCharacterCatalog(
+            version: body.version,
+            items: body.items
+                .map(
+                  (entry) => OfficialCharacterEntry(
+                    id: entry.id,
+                    name: entry.name,
+                    description: entry.description,
+                    imageUrl: entry.imageUrl,
+                  ),
+                )
+                .toList(),
+          ),
+        api.ListOfficialCharactersResponse401(:final body) ||
+        api.ListOfficialCharactersResponse500(
+          :final body,
+        ) => _refusalOf(body, status),
+      },
+    );
+  }
 
   @override
-  Future<VoiceCatalogSnapshot> voices(String accessToken) => _contractPending();
+  Future<VoiceCatalogSnapshot> voices(String accessToken) async {
+    _requireAddress();
+    return _read(
+      api.CharacterApi(_carrying(accessToken)).listVoices(),
+      (answer, status) => switch (answer) {
+        api.ListVoicesResponse200(:final body) => VoiceCatalogSnapshot(
+          version: body.version,
+          voices: body.voices.map(_voiceOptionOf).toList(),
+        ),
+        api.ListVoicesResponse401(:final body) ||
+        api.ListVoicesResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
 
   void _requireAddress() {
     // Without an address there is nothing to reach; saying "network" would send whoever
@@ -301,6 +477,104 @@ AppConfig _configOf(api.AppConfig config) {
     announcementTitle: posted?.title,
     announcementBody: posted?.body,
   );
+}
+
+/// An unset optional field on the app's side. The create body carries only what
+/// is set, so an empty word is left out rather than sent.
+String? _optional(String value) => value.isEmpty ? null : value;
+
+/// The generated provider enum behind the app's own one. The app's two
+/// providers are exactly the ones the contract lists, so this is total.
+api.VoiceSelectionProviderModel _providerApiOf(VoiceProvider provider) =>
+    switch (provider) {
+      VoiceProvider.qwenOmni => api.VoiceSelectionProviderModel.qwenOmni,
+      VoiceProvider.doubao => api.VoiceSelectionProviderModel.doubao,
+    };
+
+/// A catalog voice as the pages see it. A provider word the contract does not
+/// list is an answer this build cannot read.
+VoiceOption _voiceOptionOf(api.VoiceCatalogEntry voice) => VoiceOption(
+  provider: switch (voice.provider) {
+    api.VoiceCatalogEntryProviderModel.qwenOmni => VoiceProvider.qwenOmni,
+    api.VoiceCatalogEntryProviderModel.doubao => VoiceProvider.doubao,
+    _ => throw const AppFailure('protocol'),
+  },
+  id: voice.voiceId,
+  name: voice.name,
+  description: voice.description,
+  languages: voice.languages,
+  languageSummary: voice.languageSummary,
+  trialUrl: voice.trialUrl,
+);
+
+/// A character as the service just sent it. The reading itself stays in the
+/// domain's [HostedCharacter.fromWire] — the one place the service's character
+/// shape is checked (empty ids, absent optionals, the status vocabulary).
+HostedCharacter _characterOf(api.Character character) =>
+    HostedCharacter.fromWire({
+      'id': character.id,
+      'revision': character.revision,
+      'name': character.name,
+      'summary': character.summary,
+      'prompt': character.prompt,
+      'opening_prompt': character.openingPrompt,
+      'action_style': character.actionStyle,
+      'voice': {
+        'provider': switch (character.voice.provider) {
+          api.VoiceSelectionProviderModel.qwenOmni => 'qwen_omni',
+          api.VoiceSelectionProviderModel.doubao => 'doubao',
+          api.VoiceSelectionProviderModel.unknown => throw const AppFailure(
+            'protocol',
+          ),
+        },
+        'voice_id': character.voice.voiceId,
+      },
+      'image_id': character.imageId,
+      'avatar_id': character.avatarId,
+      'avatar_status': _statusWord(character.avatarStatus),
+      'official_character_id': character.officialCharacterId,
+    });
+
+/// The service's status word behind one of the generated status enums. The
+/// generator names every variant after its wire word and folds a word the
+/// contract does not list into `unknown`, which reads here — as everywhere the
+/// status vocabulary is read — as `protocol`.
+String _statusWord(Enum status) {
+  final word = status.name;
+  if (!AssetStatuses.serverWords.contains(word)) {
+    throw const AppFailure('protocol');
+  }
+  return word;
+}
+
+/// The POST /v1/images body: the picture's raw bytes with the content type the
+/// file header names. The service re-checks the header against the declared
+/// type, so the leading bytes decide which of the three accepted formats this
+/// is; bytes that name none of them cannot succeed and are refused before the
+/// request leaves the device.
+api.V1ImagesPostBodyRequestBody _imageBody(String name, List<int> bytes) {
+  final file = TonikFileBytes(bytes, fileName: name);
+  if (_hasMagic(bytes, 0, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
+    return api.V1ImagesPostBodyRequestBodyPng(file);
+  }
+  if (_hasMagic(bytes, 0, [0xFF, 0xD8, 0xFF])) {
+    return api.V1ImagesPostBodyRequestBodyJpeg(file);
+  }
+  if (_hasMagic(bytes, 0, _ascii('RIFF')) &&
+      _hasMagic(bytes, 8, _ascii('WEBP'))) {
+    return api.V1ImagesPostBodyRequestBodyWebp(file);
+  }
+  throw const AppFailure('imageInvalid');
+}
+
+List<int> _ascii(String word) => word.codeUnits;
+
+bool _hasMagic(List<int> bytes, int offset, List<int> magic) {
+  if (bytes.length < offset + magic.length) return false;
+  for (var i = 0; i < magic.length; i++) {
+    if (bytes[offset + i] != magic[i]) return false;
+  }
+  return true;
 }
 
 /// Puts the access token on every request of the connection it belongs to.

@@ -43,15 +43,6 @@ const operations = {
 Widget? panel(String page) => switch (page) {
   'me' => const AppPage(body: MePanel()),
   'voices' => const AppPage(body: VoicePicker(selected: 'Serena')),
-  'assets' => const AppPage(
-    body: SingleChildScrollView(
-      child: AssetPicker(
-        assets: [
-          {'name': 'Offline portrait', 'id': 'asset', 'status': 'success'},
-        ],
-      ),
-    ),
-  ),
   'confirm' => Builder(
     builder: (context) => AppPage(
       body: ConfirmationPanel(

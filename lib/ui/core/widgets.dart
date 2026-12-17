@@ -368,22 +368,21 @@ Widget section(BuildContext context, String title) => Padding(
   child: Text(title, style: Theme.of(context).textTheme.titleLarge),
 );
 
+/// The picture a character shows: the app-private copy of its photo. An empty
+/// path — a recommended role whose image the service owns, for instance —
+/// shows the placeholder.
 ImageProvider<Object>? portraitImage(
-  Character character,
+  String imagePath,
   ScreenController controller,
-) => character.imagePath.isNotEmpty
-    ? FileImage(controller.image(character.imagePath))
-    : character.sourceImageUrl.isNotEmpty
-    ? NetworkImage(character.sourceImageUrl)
-    : null;
+) => imagePath.isNotEmpty ? FileImage(controller.image(imagePath)) : null;
 
 class Portrait extends ConsumerWidget {
-  const Portrait(this.character, {super.key, this.height = 260});
-  final Character character;
+  const Portrait(this.imagePath, {super.key, this.height = 260});
+  final String imagePath;
   final double height;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = portraitImage(character, ref.read(controllerProvider));
+    final provider = portraitImage(imagePath, ref.read(controllerProvider));
     final image = provider == null
         ? const PortraitPlaceholder()
         : Image(

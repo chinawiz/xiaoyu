@@ -60,11 +60,10 @@ abstract class HostedApi {
 
   Future<Quota> quota(String accessToken);
 
-  // The characters-and-assets half of the service. The service-side endpoints
-  // are still under contract review (docs/BACKEND_CONTRACT_PROPOSAL.md §2), so
-  // the built-in client refuses these until the reviewed contract has been
-  // copied into contracts/openapi.yaml and the client regenerated; tests use a
-  // fake that plays the reviewed sketches. Signatures are 契约落地后复核.
+  // The characters-and-assets half of the service, as the reviewed contract
+  // (contracts/openapi.yaml, 角色 group) spells it. The built-in client talks
+  // to the endpoints through the generated client; tests use a fake that plays
+  // the same shapes.
 
   /// The account's characters, the authority the local cache projects (CHAR-05).
   Future<List<HostedCharacter>> characters(String accessToken);
@@ -75,7 +74,7 @@ abstract class HostedApi {
     CharacterDraft draft,
   );
 
-  /// Reads one character back (docs/BACKEND_CONTRACT_PROPOSAL.md §2.3).
+  /// Reads one character back (GET /v1/characters/{id}).
   Future<HostedCharacter> character(String accessToken, String id);
 
   /// Saves an edit; the service confirms the new revision (PRD §13.3).
@@ -89,8 +88,9 @@ abstract class HostedApi {
   Future<void> deleteCharacter(String accessToken, String id);
 
   /// Keeps an original image with the service, ready for the 90-day rebuild
-  /// (CHAR-08). Answers with the image id the service assigned (契约落地后复核：
-  /// 提案 §2.6 的上传形态——multipart 或签发直传——由评审定，先按字节上传预写).
+  /// (CHAR-08). The reviewed contract takes the picture as raw bytes with a
+  /// content type the file header names (POST /v1/images); the answer is the
+  /// image id the service assigned.
   Future<String> uploadImage(
     String accessToken, {
     required String name,
@@ -102,7 +102,7 @@ abstract class HostedApi {
   /// (PRD §22.1). The answer's status is never taken as readiness (CHAR-03).
   Future<CreatedAvatar> createAvatar(String accessToken, String imageId);
 
-  /// Queries an avatar asset's processing status (docs/BACKEND_CONTRACT_PROPOSAL.md §2.8).
+  /// Queries an avatar asset's processing status (GET /v1/avatars/{id}).
   Future<AvatarStatusReport> avatarStatus(String accessToken, String avatarId);
 
   /// The official recommended characters, pre-built and shared (CHAR-09,

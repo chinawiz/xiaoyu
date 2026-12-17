@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/hosted_character.dart';
 import '../domain/models.dart';
 import '../presentation/controllers.dart';
 import 'core/design.dart';
@@ -23,13 +24,13 @@ class EditorScreen extends ConsumerStatefulWidget {
 
 class _EditorScreenState extends ConsumerState<EditorScreen>
     with WidgetsBindingObserver {
-  Character? character;
-  Character? _preparingImage;
+  HostedCharacter? character;
+  HostedCharacter? _preparingImage;
   String? _editId;
   ScreenController? _controller;
   bool _closed = false, _leaving = false, _confirming = false;
   bool _assetSelectionChanged = false;
-  Character? _savedForm;
+  HostedCharacter? _savedForm;
   bool _foreground = true;
   final name = TextEditingController(),
       persona = TextEditingController(),
@@ -59,24 +60,23 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       _editId = editId;
       _savedForm = c;
       name.text = c.name;
-      persona.text = c.persona;
+      persona.text = c.prompt;
       summary.text = c.summary;
-      greeting.text = c.greeting;
+      greeting.text = c.openingPrompt;
       setState(() => character = c);
       if (c.imagePath.isNotEmpty &&
-          (c.assetStatus == 'uploading' ||
-              c.avatarId.isNotEmpty &&
-                  {'created', 'processing'}.contains(c.assetStatus))) {
+          (c.assetStatus == AssetStatuses.uploading ||
+              c.avatarId.isNotEmpty && AssetStatuses.pending(c.assetStatus))) {
         setState(() => _preparingImage = c);
       }
     });
   }
 
-  Character get draft => character!.copyWith(
+  HostedCharacter get draft => character!.copyWith(
     name: name.text.trim(),
-    persona: persona.text,
+    prompt: persona.text,
     summary: summary.text.trim(),
-    greeting: greeting.text.trim(),
+    openingPrompt: greeting.text.trim(),
   );
   Future<void> _closeSaved() async {
     if (!mounted) return;
@@ -103,11 +103,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     if (_assetSelectionChanged) return true;
     final current = draft.toJson(), saved = _savedForm!.toJson();
     // Remote preparation is progress, not an unsaved form change.
-    for (final key in ['avatarId', 'assetStatus', 'credentialId']) {
+    for (final key in ['avatarId', 'assetStatus', 'imageId', 'revision']) {
       current.remove(key);
       saved.remove(key);
     }
-    return !mapEquals(current, saved);
+    // The JSON encoding is the comparison: toJson carries a nested voice map,
+    // and mapEquals judges nested collections by identity, not by content.
+    return jsonEncode(current) != jsonEncode(saved);
   }
 
   Future<void> _back() async {
@@ -189,7 +191,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     final s = context.s,
         controller = ref.read(controllerProvider),
         c = character;
-    AsyncValue<Character>? preparation;
+    AsyncValue<HostedCharacter>? preparation;
     if (_foreground && _preparingImage != null) {
       final provider = avatarPreparationProvider((_preparingImage!, _editId!));
       preparation = ref.watch(provider);
@@ -199,8 +201,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
         setState(
           () => character = character!.copyWith(
             avatarId: asset.avatarId,
-            credentialId: asset.credentialId,
             assetStatus: asset.assetStatus,
+            imageId: asset.imageId,
           ),
         );
       });
@@ -228,7 +230,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                           SizedBox(
                             height: 64,
                             width: 64,
-                            child: Portrait(c, height: 64),
+                            child: Portrait(c.imagePath, height: 64),
                           ),
                           gap(6),
                           AppButton(
@@ -266,7 +268,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  if (preparation != null && controller.hasCredential) ...[
+                  if (preparation != null && controller.signedIn) ...[
                     gap(6),
                     Text(
                       preparation.when(
@@ -274,7 +276,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                         error: (error, _) => s.error(
                           error is AppFailure ? error.code : 'network',
                         ),
-                        data: (asset) => asset.assetStatus == 'failed'
+                        data: (asset) =>
+                            asset.assetStatus == AssetStatuses.failed
                             ? s.error('avatarFailed')
                             : s.status(asset.assetStatus),
                       ),
@@ -329,8 +332,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                       subtitle: Text(
                         voiceSelectionLabel(
                           context,
-                          c.voiceProvider,
-                          c.voice,
+                          c.voice.provider,
+                          c.voice.id,
                           platform: ref.read(controllerProvider).platform,
                         ),
                       ),
@@ -340,15 +343,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                           : () async {
                               final voice = await chooseVoice(
                                 context,
-                                c.voice,
-                                provider: c.voiceProvider,
+                                c.voice.id,
+                                provider: c.voice.provider,
                               );
                               if (voice != null && mounted) {
                                 setState(() {
-                                  character = character!.copyWith(
-                                    voice: voice.id,
-                                    voiceProvider: voice.provider,
-                                  );
+                                  character = character!.copyWith(voice: voice);
                                   dirty = true;
                                 });
                               }
@@ -379,7 +379,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                                 notice(
                                   context,
                                   s.error(
-                                    updated.assetStatus == 'failed'
+                                    updated.assetStatus == AssetStatuses.failed
                                         ? 'avatarFailed'
                                         : 'avatarProcessing',
                                   ),
@@ -474,28 +474,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                 maxLength: 200,
                 onChanged: (_) => setState(() => dirty = true),
               ),
-              AppToggle(
-                title: Text(s.memory),
-                subtitle: Text(s.memoryHint),
-                value: c.memory,
-                onChanged: busy
-                    ? null
-                    : (v) {
-                        setState(() {
-                          character = c.copyWith(memory: v);
-                          dirty = true;
-                        });
-                        refreshPanel(() {});
-                      },
-              ),
               Text(s.status(c.assetStatus)),
               gap(12),
-              AppButton(
-                onPressed: busy ? null : () => work(_existing),
-                child: Text(s.existingAvatars),
-              ),
-              gap(8),
-              if (c.avatarId.isEmpty || c.assetStatus == 'failed')
+              // The photo asset is remade here: a failed or unknown upload keeps
+              // the original (CHAR-10), and only the user asks for another try.
+              if (c.avatarId.isEmpty || c.assetStatus == AssetStatuses.failed)
                 AppButton(
                   onPressed: busy
                       ? null
@@ -551,48 +534,4 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       ),
     );
   }
-
-  Future<void> _existing() async {
-    final controller = ref.read(controllerProvider);
-    final assets = await controller.existing();
-    if (!mounted) return;
-    final selected = await sheet<Json>(context, AssetPicker(assets: assets));
-    if (selected == null) return;
-    final updated = await controller.selectAsset(
-      draft,
-      selected,
-      editId: _editId,
-    );
-    if (mounted) {
-      setState(() {
-        character = updated;
-        _preparingImage = null;
-        dirty = true;
-        _assetSelectionChanged = true;
-      });
-    }
-  }
-}
-
-class AssetPicker extends ConsumerWidget {
-  const AssetPicker({super.key, required this.assets});
-  final List<Json> assets;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      section(context, context.s.existingAvatars),
-      if (assets.isEmpty) Text(context.s.noAvatars),
-      for (final a in assets)
-        ListTile(
-          title: Text('${a['name'] ?? a['id']}'),
-          subtitle: Text(
-            context.s.status(
-              ref.read(controllerProvider).assetStatus(a['status']),
-            ),
-          ),
-          onTap: () => Navigator.of(context).pop(a),
-        ),
-    ],
-  );
 }

@@ -74,7 +74,7 @@ void main() {
     await expectLater(
       fake.createCharacter('access-1', draft()),
       throwsA(
-        isA<AppFailure>().having((e) => e.code, 'code', 'characterLimit'),
+        isA<AppFailure>().having((e) => e.code, 'code', 'tooManyCharacters'),
       ),
     );
     expect(fake.charactersById, hasLength(5));
@@ -105,8 +105,8 @@ void main() {
 
   test('each scripted failure reaches its own call', () async {
     fake.charactersFailure = const AppFailure('network', outcomeUnknown: true);
-    fake.createFailure = const AppFailure('characterLimit');
-    fake.updateFailure = const AppFailure('sensitiveWord');
+    fake.createFailure = const AppFailure('tooManyCharacters');
+    fake.updateFailure = const AppFailure('invalidRequest');
     fake.deleteFailure = const AppFailure('network');
     fake.uploadImageFailure = const AppFailure('imageInvalid');
     fake.createAvatarFailure = const AppFailure(

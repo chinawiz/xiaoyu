@@ -716,7 +716,7 @@ void main() {
     await expectLater(
       editor.publish(image.copyWith(name: 'Sixth', prompt: 'Persona')),
       throwsA(
-        isA<AppFailure>().having((e) => e.code, 'code', 'characterLimit'),
+        isA<AppFailure>().having((e) => e.code, 'code', 'tooManyCharacters'),
       ),
     );
     // The failed save left the list where it was: retryable, not half-written.

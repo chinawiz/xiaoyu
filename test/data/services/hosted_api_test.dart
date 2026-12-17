@@ -5,7 +5,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/data/services/hosted_api.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/voice_catalog.dart';
 
 import '../../support/offline.dart';
 
@@ -470,6 +472,539 @@ void main() {
     );
 
     expect(opened, 0, reason: 'there is nowhere to connect to');
+  });
+
+  group('characters and assets (the contract 角色 group)', () {
+    const roleId = 'f1e2d3c4-b5a6-4788-9900-aabbccddeeff';
+    const imageId = '11223344-5566-4778-899a-bbccddeeff00';
+    const avatarId = '9aa2b3c4-d5e6-4f78-8901-223344556677';
+
+    /// A character as the contract's Character schema spells it. Optional
+    /// fields the service has no value for may be left out entirely.
+    Map<String, Object?> roleJson([
+      Map<String, Object?> overrides = const {},
+    ]) => {
+      'id': roleId,
+      'revision': 3,
+      'name': '小遇',
+      'summary': 'A quiet moment.',
+      'prompt': 'A kind companion.',
+      'opening_prompt': 'hello',
+      'action_style': 'gentle',
+      'voice': {'provider': 'qwen_omni', 'voice_id': 'Serena'},
+      'image_id': imageId,
+      'avatar_id': avatarId,
+      'avatar_status': 'success',
+      'official_character_id': null,
+      ...overrides,
+    };
+
+    const voice = VoiceSelection(VoiceProvider.qwenOmni, 'Serena');
+
+    /// The drafts the create call is tried with.
+    CharacterDraft draft([String avatarId = avatarId]) => CharacterDraft(
+      name: '小遇',
+      summary: 'A quiet moment.',
+      prompt: 'A kind companion.',
+      openingPrompt: 'hello',
+      actionStyle: 'gentle',
+      voice: voice,
+      avatarId: avatarId,
+    );
+
+    test('the character list is read into the app characters', () async {
+      final (api, sent, _) = service(
+        agreed(
+          (request) => request.uri.path == '/v1/characters'
+              ? jsonBody({
+                  'characters': [roleJson()],
+                })
+              : throw StateError('unexpected'),
+        ),
+      );
+
+      final roles = await api.characters('test-access');
+
+      expect(sent.single.method, 'GET');
+      expect(sent.single.uri.path, '/v1/characters');
+      expect(sent.single.data, isNull);
+      expect(sent.single.headers['authorization'], 'Bearer test-access');
+      expect(roles, hasLength(1));
+      final role = roles.single;
+      expect(role.id, roleId);
+      expect(role.revision, 3);
+      expect(role.name, '小遇');
+      expect(role.summary, 'A quiet moment.');
+      expect(role.prompt, 'A kind companion.');
+      expect(role.openingPrompt, 'hello');
+      expect(role.actionStyle, 'gentle');
+      expect(role.voice.provider, VoiceProvider.qwenOmni);
+      expect(role.voice.id, 'Serena');
+      expect(role.imageId, imageId);
+      expect(role.avatarId, avatarId);
+      expect(role.assetStatus, AssetStatuses.success);
+      expect(role.officialCharacterId, isEmpty);
+    });
+
+    test(
+      'optional character fields the service leaves out read as empty',
+      () async {
+        final (api, _, _) = service(
+          agreed(
+            (request) => jsonBody({
+              'characters': [
+                roleJson()
+                  ..remove('summary')
+                  ..remove('opening_prompt')
+                  ..remove('action_style')
+                  ..remove('image_id')
+                  ..remove('avatar_id'),
+              ],
+            }),
+          ),
+        );
+
+        final role = (await api.characters('test-access')).single;
+
+        expect(role.summary, isEmpty);
+        expect(role.openingPrompt, isEmpty);
+        expect(role.actionStyle, isEmpty);
+        expect(role.imageId, isEmpty);
+        expect(role.avatarId, isEmpty);
+      },
+    );
+
+    test(
+      'creating sends the contract snake_case body, leaving unset fields out',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/characters'
+                ? jsonBody(roleJson({'avatar_status': 'created'}))
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final created = await api.createCharacter('test-access', draft());
+
+        final request = sent.single;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/v1/characters');
+        expect(body(request), {
+          'name': '小遇',
+          'summary': 'A quiet moment.',
+          'prompt': 'A kind companion.',
+          'opening_prompt': 'hello',
+          'action_style': 'gentle',
+          'voice': {'provider': 'qwen_omni', 'voice_id': 'Serena'},
+          'avatar_id': avatarId,
+        });
+        expect(created.id, roleId);
+        expect(created.assetStatus, AssetStatuses.created);
+      },
+    );
+
+    test(
+      'a draft with an official source and nothing else sends that source',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (_) => jsonBody(
+              roleJson({
+                'avatar_id': null,
+                'official_character_id': 'official-1',
+              }),
+            ),
+          ),
+        );
+
+        await api.createCharacter(
+          'test-access',
+          const CharacterDraft(
+            name: '小遇',
+            prompt: 'A kind companion.',
+            voice: voice,
+            officialCharacterId: 'official-1',
+          ),
+        );
+
+        expect(body(sent.single), {
+          'name': '小遇',
+          'prompt': 'A kind companion.',
+          'voice': {'provider': 'qwen_omni', 'voice_id': 'Serena'},
+          'official_character_id': 'official-1',
+        });
+      },
+    );
+
+    test('one character is read back by its id', () async {
+      final (api, sent, _) = service(agreed((request) => jsonBody(roleJson())));
+
+      final role = await api.character('test-access', roleId);
+
+      expect(sent.single.method, 'GET');
+      expect(sent.single.uri.path, '/v1/characters/$roleId');
+      expect(role.id, roleId);
+    });
+
+    test('a patch sends only what changed, under the contract keys', () async {
+      final (api, sent, _) = service(
+        agreed((request) => jsonBody(roleJson({'name': '改名'}))),
+      );
+
+      final saved = await api.updateCharacter(
+        'test-access',
+        roleId,
+        const CharacterPatch(name: '改名', officialCharacterId: 'official-x'),
+      );
+
+      final request = sent.single;
+      expect(request.method, 'PATCH');
+      expect(request.uri.path, '/v1/characters/$roleId');
+      // Sparse: only the set field goes out. The official source has no edit
+      // field in the contract and is never sent, whatever the patch carries.
+      expect(body(request), {'name': '改名'});
+      expect(saved.name, '改名');
+    });
+
+    test('a voice patch goes out as one group under voice_id', () async {
+      final (api, sent, _) = service(agreed((_) => jsonBody(roleJson())));
+
+      await api.updateCharacter(
+        'test-access',
+        roleId,
+        const CharacterPatch(
+          voice: VoiceSelection(VoiceProvider.doubao, 'en_female_stokie'),
+        ),
+      );
+
+      expect(body(sent.single), {
+        'voice': {'provider': 'doubao', 'voice_id': 'en_female_stokie'},
+      });
+    });
+
+    test('deleting sends nothing but the path', () async {
+      final (api, sent, _) = service(
+        agreed(
+          (request) => request.uri.path == '/v1/characters/$roleId'
+              ? ResponseBody.fromString('', 204)
+              : throw StateError('unexpected'),
+        ),
+      );
+
+      await api.deleteCharacter('test-access', roleId);
+
+      expect(sent.single.method, 'DELETE');
+      expect(sent.single.uri.path, '/v1/characters/$roleId');
+      expect(sent.single.data, isNull);
+    });
+
+    test('a picture goes out as raw bytes, typed by its file header', () async {
+      const png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+      const jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 9, 9];
+      final webp = [...'RIFF'.codeUnits, 0, 0, 0, 0, ...'WEBP'.codeUnits, 1, 2];
+      for (final (bytes, type) in [
+        (png, 'image/png'),
+        (jpeg, 'image/jpeg'),
+        (webp, 'image/webp'),
+      ]) {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/images'
+                ? jsonBody({
+                    'id': imageId,
+                    'format': 'png',
+                    'byte_size': bytes.length,
+                  })
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final kept = await api.uploadImage(
+          'test-access',
+          name: 'photo.png',
+          bytes: bytes,
+        );
+
+        final request = sent.single;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/v1/images');
+        expect(request.contentType, type, reason: bytes.toString());
+        expect(request.data, isA<Uint8List>());
+        expect(List<int>.from(request.data as List), bytes);
+        expect(kept, imageId);
+      }
+    });
+
+    test('bytes that name no accepted format never leave the device', () async {
+      final (api, sent, _) = service(
+        agreed((_) => throw StateError('unexpected')),
+      );
+
+      await expectLater(
+        api.uploadImage(
+          'test-access',
+          name: 'clip.gif',
+          bytes: 'GIF89a'.codeUnits,
+        ),
+        throwsA(
+          isA<AppFailure>().having((e) => e.code, 'code', 'imageInvalid'),
+        ),
+      );
+      expect(sent, isEmpty);
+    });
+
+    test(
+      'creating an avatar names the uploaded image and reads the receipt',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/avatars'
+                ? jsonBody({'avatar_id': avatarId, 'status': 'created'})
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final receipt = await api.createAvatar('test-access', imageId);
+
+        expect(sent.single.method, 'POST');
+        expect(sent.single.uri.path, '/v1/avatars');
+        expect(body(sent.single), {'image_id': imageId});
+        expect(receipt.avatarId, avatarId);
+        // The receipt is never taken as readiness (CHAR-03); the word passes through.
+        expect(receipt.status, AssetStatuses.created);
+      },
+    );
+
+    test(
+      'the avatar status carries the failure reason the service gives',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/avatars/$avatarId'
+                ? jsonBody({
+                    'avatar_id': avatarId,
+                    'status': 'failed',
+                    'failure_reason': '遮挡',
+                  })
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final report = await api.avatarStatus('test-access', avatarId);
+
+        expect(sent.single.method, 'GET');
+        expect(sent.single.uri.path, '/v1/avatars/$avatarId');
+        expect(report.avatarId, avatarId);
+        expect(report.status, AssetStatuses.failed);
+        expect(report.failureReason, '遮挡');
+      },
+    );
+
+    test('a status without a failure reason reads as none', () async {
+      final (api, _, _) = service(
+        agreed(
+          (_) => jsonBody({
+            'avatar_id': avatarId,
+            'status': 'processing',
+            'failure_reason': null,
+          }),
+        ),
+      );
+
+      final report = await api.avatarStatus('test-access', avatarId);
+
+      expect(report.status, AssetStatuses.processing);
+      expect(report.failureReason, isEmpty);
+    });
+
+    test(
+      'the official catalog and the voice catalog arrive with their versions',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => switch (request.uri.path) {
+              '/v1/official-characters' => jsonBody({
+                'version': 'ov-1',
+                'items': [
+                  {
+                    'id': 'official-1',
+                    'name': '官方形象',
+                    'description': '预建',
+                    'image_url': 'https://service.test/ov.png',
+                  },
+                ],
+              }),
+              '/v1/voices' => jsonBody({
+                'version': 'voices-1',
+                'voices': [
+                  {
+                    'provider': 'doubao',
+                    'voice_id': 'en_female_stokie',
+                    'name': '稳声',
+                    'description': '叙述',
+                    'languages': '英语',
+                    'language_summary': '英语',
+                    'trial_url': 'https://service.test/t.mp3',
+                  },
+                ],
+              }),
+              _ => throw StateError('unexpected'),
+            },
+          ),
+        );
+
+        final official = await api.officialCharacters('test-access');
+        final voices = await api.voices('test-access');
+
+        expect(sent.map((r) => r.uri.path), [
+          '/v1/official-characters',
+          '/v1/voices',
+        ]);
+        expect(official.version, 'ov-1');
+        expect(official.items.single.id, 'official-1');
+        expect(official.items.single.name, '官方形象');
+        expect(official.items.single.description, '预建');
+        expect(official.items.single.imageUrl, 'https://service.test/ov.png');
+        expect(voices.version, 'voices-1');
+        final option = voices.voices.single;
+        expect(option.provider, VoiceProvider.doubao);
+        expect(option.id, 'en_female_stokie');
+        expect(option.name, '稳声');
+        expect(option.description, '叙述');
+        expect(option.languages, '英语');
+        expect(option.languageSummary, '英语');
+        expect(option.trialUrl, 'https://service.test/t.mp3');
+      },
+    );
+
+    test('a refusal is reported by the name the contract gave it', () async {
+      final cases = [
+        ('/v1/characters', 400, 'tooManyCharacters'),
+        ('/v1/characters/$roleId', 404, 'notFound'),
+        ('/v1/images', 413, 'imageTooLarge'),
+        ('/v1/avatars', 503, 'platformUnavailable'),
+        ('/v1/avatars/$avatarId', 503, 'platformUnavailable'),
+        ('/v1/voices', 401, 'unauthorized'),
+        ('/v1/official-characters', 500, 'internal'),
+      ];
+      for (final (path, status, code) in cases) {
+        final (api, _, _) = service((_) => jsonBody({'error': code}, status));
+
+        final refused = switch (path) {
+          '/v1/characters' => api.createCharacter('test-access', draft()),
+          '/v1/characters/$roleId' => api.character('test-access', roleId),
+          '/v1/images' => api.uploadImage(
+            'test-access',
+            name: 'photo.png',
+            bytes: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+          ),
+          '/v1/avatars' => api.createAvatar('test-access', imageId),
+          '/v1/avatars/$avatarId' => api.avatarStatus('test-access', avatarId),
+          '/v1/voices' => api.voices('test-access'),
+          _ => api.officialCharacters('test-access'),
+        };
+
+        await expectLater(
+          refused,
+          throwsA(
+            isA<AppFailure>()
+                .having((e) => e.code, 'code', code)
+                .having((e) => e.status, 'status', status),
+          ),
+          reason: '$path answering $status $code',
+        );
+      }
+    });
+
+    test(
+      'an answer the shape of which the contract does not promise is protocol',
+      () async {
+        final cases = [
+          // A character without the status the contract requires.
+          jsonBody({
+            'characters': [roleJson()..remove('avatar_status')],
+          }, 200),
+          // A status word the contract has not promised (the generated model
+          // folds it into `unknown`).
+          jsonBody({
+            'characters': [
+              roleJson({'avatar_status': 'sorta-done'}),
+            ],
+          }, 200),
+          // An empty character id is not a usable answer.
+          jsonBody({
+            'characters': [
+              roleJson({'id': ''}),
+            ],
+          }, 200),
+        ];
+        for (final answer in cases) {
+          final (api, _, _) = service((_) => answer);
+
+          await expectLater(
+            api.characters('test-access'),
+            throwsA(
+              isA<AppFailure>().having((e) => e.code, 'code', 'protocol'),
+            ),
+          );
+        }
+        // A provider word the contract does not list reads the same way.
+        final (api, _, _) = service(
+          (_) => jsonBody({
+            'version': 'v',
+            'voices': [
+              {
+                'provider': 'openai',
+                'voice_id': 'x',
+                'name': '',
+                'description': '',
+                'languages': '',
+                'language_summary': '',
+                'trial_url': '',
+              },
+            ],
+          }),
+        );
+        await expectLater(
+          api.voices('test-access'),
+          throwsA(isA<AppFailure>().having((e) => e.code, 'code', 'protocol')),
+        );
+      },
+    );
+
+    test(
+      'the new calls refuse to run against a build with no service address',
+      () async {
+        for (final call in [
+          () => HostedClient.open().characters('t'),
+          () => HostedClient.open().createCharacter('t', draft()),
+          () => HostedClient.open().character('t', roleId),
+          () => HostedClient.open().updateCharacter(
+            't',
+            roleId,
+            const CharacterPatch(),
+          ),
+          () => HostedClient.open().deleteCharacter('t', roleId),
+          () => HostedClient.open().uploadImage('t', name: 'a', bytes: [0x89]),
+          () => HostedClient.open().createAvatar('t', imageId),
+          () => HostedClient.open().avatarStatus('t', avatarId),
+          () => HostedClient.open().officialCharacters('t'),
+          () => HostedClient.open().voices('t'),
+        ]) {
+          await expectLater(
+            call(),
+            throwsA(
+              isA<AppFailure>().having(
+                (e) => e.code,
+                'code',
+                'serviceNotConfigured',
+              ),
+            ),
+          );
+        }
+      },
+    );
   });
 
   group('connections', () {

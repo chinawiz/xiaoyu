@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/app/app.dart';
+import 'package:xiaoyu/data/local/hosted_character_cache.dart';
 import 'package:xiaoyu/ui/core/design.dart';
 import 'package:xiaoyu/ui/account_editor.dart';
 import 'package:xiaoyu/ui/core/widgets.dart';
 import 'package:xiaoyu/ui/core/portrait_tile.dart';
 
+import '../support/fake_hosted_api.dart';
 import '../support/fixture.dart';
 
 void main() {
@@ -16,10 +18,12 @@ void main() {
       final fixture = Fixture();
       await fixture.open();
       addTearDown(fixture.close);
+      final cache = HostedCharacterCache(fixture.db);
+      final fake = fixture.app.hosted as FakeHostedApi;
       for (var i = 0; i < 30; i++) {
-        await fixture.app.local.saveCharacter(
-          companion.copyWith(id: 'extra-$i', name: '角色 $i'),
-        );
+        final extra = hostedCompanion.copyWith(id: 'extra-$i', name: '角色 $i');
+        fake.charactersById[extra.id] = extra;
+        await cache.save('user-1', extra);
       }
       await fixture.pump(tester);
       final carousel = find.byKey(

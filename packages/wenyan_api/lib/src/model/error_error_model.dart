@@ -23,6 +23,9 @@ enum ErrorErrorModel
   refreshRejected(r'refreshRejected'),
   unauthorized(r'unauthorized'),
   notFound(r'notFound'),
+  tooManyCharacters(r'tooManyCharacters'),
+  imageTooLarge(r'imageTooLarge'),
+  platformUnavailable(r'platformUnavailable'),
   internal(r'internal'),
   unknown(r'unknown');
 

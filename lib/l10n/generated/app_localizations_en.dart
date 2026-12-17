@@ -326,7 +326,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'avatarUploadFailed': 'Photo upload failed. The original is saved. Submit again or recreate it in Advanced settings.',
       'avatarImageChanged':
           'The photo or account changed. Submit the current photo again.',
-      'avatarUploadUnknown': 'Photo upload outcome unknown. Check existing avatars in Advanced settings or recreate it manually.',
+      'avatarUploadUnknown': 'Photo upload outcome unknown. Recreate it later in Advanced settings.',
       'avatarProcessing': 'Your cloud avatar is processing. Details are saved. Its status updates automatically; you can return Home.',
       'avatarFailed': 'Cloud avatar processing failed. Recreate it in Advanced settings or choose another photo.',
       'voiceInvalid':
@@ -345,6 +345,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'invalidRequest': 'The service did not accept this request. Update the app and try again.',
       'unsupportedMediaType': 'The service did not accept this request\'s format. Update the app and try again.',
       'refreshRejected': 'Your sign-in has expired. Please sign in again.',
+      'tooManyCharacters': 'The character limit is reached. Delete a character you no longer need, then create one.',
+      'imageTooLarge':
+          'The photo is too large for the service. Try a smaller one.',
+      'platformUnavailable': 'The avatar service is temporarily unavailable. Please try again later.',
       'other':
           'The operation did not complete. Check the network or try later.',
     });

@@ -14,6 +14,8 @@ tags:
     description: 请求验证码、换取令牌、刷新令牌。不需要访问令牌。
   - name: 账号
     description: 当前登录的账号、这次登录、运行配置和额度。
+  - name: 角色
+    description: 角色与形象。完整角色配置以服务端为准，客户端缓存展示。
 
 security:
   - bearerAuth: []
@@ -165,6 +167,92 @@ paths:
         '500':
           $ref: '#/components/responses/Internal'
 
+    patch:
+      tags: [账号]
+      operationId: updateAccount
+      summary: 修改账号资料
+      description: |
+        目前只有昵称。昵称去掉首尾空白后保存；`null` 或空字符串表示清除昵称；
+        去掉首尾空白后最多 40 个字符，超长返回 400。响应是更新后的账号资料。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountUpdate'
+      responses:
+        '200':
+          description: 更新后的账号资料。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+    delete:
+      tags: [账号]
+      operationId: deleteAccount
+      summary: 注销账号并删除数据
+      description: |
+        注销是不可恢复的。立即生效：角色、图片、对话内容全部删除；这次登录之外的所有登录
+        也全部结束；已签发的访问令牌随即失效。通话流水脱敏保留，之后关联不到注销的账号。
+        邮箱被替换为不可逆的占位地址；同一邮箱之后重新注册得到的是全新账号（额度为 0）。
+        已注销的账号携带任何令牌访问都返回 401。
+      responses:
+        '204':
+          description: 已注销。没有响应体。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/quota/entries:
+    get:
+      tags: [账号]
+      operationId: getQuotaEntries
+      summary: 额度变动明细
+      description: |
+        按时间倒序返回这个账号的额度变动流水（发放、冻结、结算、退回、调整），
+        每条带变动后的余额。分页用游标：首页不带 `before`；响应里 `next_cursor` 不是
+        `null` 时，把它作为 `before` 再请求一次拿更早的条目，直到 `next_cursor` 为 `null`。
+        `limit` 上限 100，超出按 100 处理。
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: 本页最多返回多少条。超出上限按上限处理。
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 分页游标，取上一页响应里的 `next_cursor`。返回比它更早（id 更小）的条目。
+      responses:
+        '200':
+          description: 一页明细。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaEntries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+
   /v1/config:
     get:
       tags: [账号]
@@ -196,6 +284,349 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Quota'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/characters:
+    get:
+      tags: [角色]
+      operationId: listCharacters
+      summary: 角色列表
+      description: |
+        这个账号的全部角色，按创建时间从早到晚。已删除的角色不在列表里；
+        其他账号的角色看不到。
+      responses:
+        '200':
+          description: 角色列表。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+    post:
+      tags: [角色]
+      operationId: createCharacter
+      summary: 新建角色
+      description: |
+        三种来源，选其一：
+
+        - 自建：必须带 `name`、`prompt`、`voice`，且带 `avatar_id`（自己创建的形象资产）
+          或 `official_character_id`（官方推荐形象）之一，两者不能同时出现；
+        - 复制：带 `source_character_id`，内容取自来源角色（新 id，不继承对话内容），
+          正文里的文本字段可以覆盖来源值，但不能再带 `avatar_id` 或 `official_character_id`。
+
+        名称去掉首尾空白后 1～30 字符；提示词 1～50000 字符，不截断，原文保存；
+        开场提示最长 200 字符；超限返回 400。
+        每个账号同时最多 `GET /v1/config` 下发的 `max_characters` 个角色，超出返回 400
+        `tooManyCharacters`。`avatar_id` 必须是本账号的形象资产，否则 400。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterWrite'
+      responses:
+        '200':
+          description: 新建的角色，`revision` 从 1 开始。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '400':
+          description: 请求有问题。除既有的 `invalidRequest` 外，`tooManyCharacters` 表示角色数已达上限。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalidRequest:
+                  value: { error: invalidRequest }
+                tooManyCharacters:
+                  value: { error: tooManyCharacters }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: source_character_id 指向的角色不存在或不属于本账号。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/characters/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: 角色标识，来自创建或列表响应。
+    get:
+      tags: [角色]
+      operationId: getCharacter
+      summary: 角色详情
+      description: 不存在、不属于本账号、或已删除的角色一律 404。
+      responses:
+        '200':
+          description: 角色资料。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 没有这样的角色。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '500':
+          $ref: '#/components/responses/Internal'
+
+    patch:
+      tags: [角色]
+      operationId: editCharacter
+      summary: 编辑角色
+      description: |
+        稀疏更新：正文字段缺哪个就保留哪个，`voice` 整组一起换。校验规则与新建相同
+        （名称 1～30、提示词 1～50000、开场提示 ≤200、`avatar_id` 必须属于本账号）。
+        保存后下一场通话生效（PRD §13.3）。每次成功的编辑把 `revision` 加一，
+        客户端缓存据此判断先后。空请求体也算一次保存。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterEdit'
+      responses:
+        '200':
+          description: 编辑后的角色，`revision` 已加一。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 没有这样的角色。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+    delete:
+      tags: [角色]
+      operationId: deleteCharacter
+      summary: 删除角色
+      description: |
+        删除在服务端生效并同步到所有设备。软删除：角色 id 不复用，历史仍能指向它；
+        与其他角色共享的图片和形象资产不会被级联删除（CHAR-07）。
+      responses:
+        '204':
+          description: 已删除。没有响应体。
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 没有这样的角色。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/images:
+    post:
+      tags: [角色]
+      operationId: uploadImage
+      summary: 上传原图
+      description: |
+        请求体是图片文件的原始字节，`Content-Type` 必须是 `image/png`、`image/jpeg` 或
+        `image/webp`，且与文件头的实际格式一致（服务端按文件头复核，不看文件名）。
+        大小上限 20 MB，超出返回 413；格式不符返回 400。
+        服务端先剥离 EXIF 等元数据再存储，避免拍摄地点和设备信息上服务器（DESIGN §6.3）。
+        原图保留用于形象 90 天到期后的重建（CHAR-08）。响应里的 `byte_size` 是剥离后
+        实际存储的字节数。
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: 已存储。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoredImage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: 图片超过 20 MB。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: imageTooLarge }
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/avatars:
+    post:
+      tags: [角色]
+      operationId: createAvatar
+      summary: 创建形象资产
+      description: |
+        用一张本账号已上传的原图向平台发起形象创建（CHAR-10）。平台凭证由服务端持有，
+        请求里没有、也不需要任何平台凭证。`image_id` 必须是本账号的原图，否则 400。
+        同一张图的重复提交回答同一个资产（重试不会建出第二个）；已失败的资产不算，
+        可以重新创建。响应里的 `status` 不是就绪：就绪与否以
+        `GET /v1/avatars/{id}` 的查询为准（CHAR-03）。平台不可用时返回 503，
+        客户端提示稍后重试，不排队。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarCreate'
+      responses:
+        '200':
+          description: 已受理。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedAvatar'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '503':
+          description: 平台服务暂不可用。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: platformUnavailable }
+
+  /v1/avatars/{id}:
+    get:
+      tags: [角色]
+      operationId: getAvatarStatus
+      summary: 查询形象处理状态
+      description: |
+        还在处理中的资产每次查询都向平台问一遍最新状态并记录；已成功的和已失败的不再
+        问平台。失败时 `failure_reason` 带平台给的原因。不存在或不属于本账号的资产 404。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: 形象资产标识，来自创建响应的 `avatar_id`。
+      responses:
+        '200':
+          description: 当前状态。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 没有这样的资产。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '500':
+          $ref: '#/components/responses/Internal'
+        '503':
+          description: 平台服务暂不可用。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: platformUnavailable }
+
+  /v1/official-characters:
+    get:
+      tags: [角色]
+      operationId: listOfficialCharacters
+      summary: 官方推荐形象目录
+      description: |
+        服务端统一预建、所有账号共用的官方推荐形象（CHAR-09），带目录版本号。
+        形象的预建依赖平台接入；平台接通前这个目录是空的，`items` 为 `[]`。
+        选用一个条目即以它为来源新建角色（`POST /v1/characters` 的
+        `official_character_id`）。
+      responses:
+        '200':
+          description: 目录与其版本。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficialCharacterCatalog'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/voices:
+    get:
+      tags: [角色]
+      operationId: listVoices
+      summary: 音色目录
+      description: |
+        服务端下发的实时音色目录（VOICE-01），带目录版本号。只有兼容组合
+        （供应商与音色 id）会出现；试听音频仍随 App 打包，有素材的音色
+        `trial_url` 之外另有本地路径可用。
+      responses:
+        '200':
+          description: 音色目录与其版本。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceCatalog'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -280,6 +711,9 @@ components:
             - refreshRejected
             - unauthorized
             - notFound
+            - tooManyCharacters
+            - imageTooLarge
+            - platformUnavailable
             - internal
 
     CodeRequest:
@@ -352,6 +786,19 @@ components:
           type: string
           nullable: true
           description: 昵称；还没有设置时为 `null`。
+
+    AccountUpdate:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: |
+            新昵称。服务端去掉首尾空白后保存；空字符串与 `null` 都表示清除昵称；
+            清理后最多 40 个字符，超长返回 400 `invalidRequest`。
+          example: 阿暖
 
     AppConfig:
       type: object
@@ -433,3 +880,319 @@ components:
           minimum: 0
           description: 为进行中的通话暂占的额度，秒。
           example: 0
+
+    QuotaEntry:
+      type: object
+      required: [id, delta_seconds, balance_after_seconds, kind, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 流水条目的标识，按时间递增，也是分页游标的依据。
+        delta_seconds:
+          type: integer
+          format: int64
+          description: 这次变动的额度，秒；发放与退回为正，冻结与结算为负。
+          example: 3600
+        balance_after_seconds:
+          type: integer
+          format: int64
+          description: 这次变动之后可用额度余额，秒。
+          example: 7200
+        kind:
+          type: string
+          enum: [grant, freeze, settle, refund, adjust]
+          description: 变动类别：发放、通话冻结、按计费结算、退回冻结、人工调整。
+          example: grant
+        call_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 关联的通话；与通话无关的变动（如发放）为 `null`。
+        reason:
+          type: string
+          nullable: true
+          description: 面向运营的可读原因；没有时为 `null`。
+        created_at:
+          type: string
+          format: date-time
+          description: 变动时间。
+
+    QuotaEntries:
+      type: object
+      required: [entries, next_cursor]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotaEntry'
+          description: 按时间倒序的一页明细。
+            - unauthorized
+            - notFound
+            - tooManyCharacters
+            - imageTooLarge
+            - platformUnavailable
+            - internal
+    StoredImage:
+      type: object
+      required: [id, format, byte_size]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 服务端分配的原图标识，创建形象与角色引用都用它。
+        format:
+          type: string
+          enum: [png, jpeg, webp]
+          description: 按文件头认定的实际格式。
+        byte_size:
+          type: integer
+          format: int64
+          description: 剥离元数据后实际存储的字节数。
+
+    AvatarCreate:
+      type: object
+      required: [image_id]
+      properties:
+        image_id:
+          type: string
+          format: uuid
+          description: 本账号已上传原图的标识（`POST /v1/images` 响应里的 `id`）。
+
+    CreatedAvatar:
+      type: object
+      required: [avatar_id, status]
+      description: 已受理的资产。`status` 不是就绪：以 `GET /v1/avatars/{id}` 为准（CHAR-03）。
+      properties:
+        avatar_id:
+          type: string
+          format: uuid
+          description: 服务端分配的资产标识。
+        status:
+          type: string
+          enum: [created, processing, success, failed]
+          description: 受理时的状态，通常是 `created` 或 `processing`。
+
+    AvatarStatus:
+      type: object
+      required: [avatar_id, status, failure_reason]
+      properties:
+        avatar_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [created, processing, success, failed]
+          description: created/processing 继续轮询；success/failed 已定局。
+        failure_reason:
+          type: string
+          nullable: true
+          description: 平台给的失败原因；没有失败或没有给出时为 `null`。
+
+    VoiceCatalogEntry:
+      type: object
+      required: [provider, voice_id, name, description, languages, language_summary, trial_url]
+      properties:
+        provider:
+          type: string
+          enum: [qwen_omni, doubao]
+        voice_id:
+          type: string
+          description: 该供应商下的音色标识，与 `provider` 组成兼容组合。
+        name:
+          type: string
+        description:
+          type: string
+        languages:
+          type: string
+          description: 支持的语言，完整列表。
+        language_summary:
+          type: string
+          description: 支持语言的摘要，用于列表展示。
+        trial_url:
+          type: string
+          description: 试听素材地址；没有素材的音色为空字符串，不显示试听按钮。
+
+    VoiceCatalog:
+      type: object
+      required: [version, voices]
+      properties:
+        version:
+          type: string
+          description: 目录版本；服务端调整目录时它会变化，客户端可以据此刷新缓存。
+        voices:
+          type: array
+          items:
+            $ref: '#/components/schemas/VoiceCatalogEntry'
+
+    OfficialCharacterEntry:
+      type: object
+      required: [id, name, description, image_url]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 目录条目标识，新建角色时作为 `official_character_id` 传入。
+        name:
+          type: string
+        description:
+          type: string
+        image_url:
+          type: string
+          description: 预览图地址；还没有预建形象时为空字符串。
+
+    OfficialCharacterCatalog:
+      type: object
+      required: [version, items]
+      properties:
+        version:
+          type: string
+          description: 目录版本。
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfficialCharacterEntry'
+
+    VoiceSelection:
+      type: object
+      required: [provider, voice_id]
+      description: 语音模型与音色的组合，必须是兼容组合（VOICE-01）。
+      properties:
+        provider:
+          type: string
+          enum: [qwen_omni, doubao]
+          description: 语音供应商。
+        voice_id:
+          type: string
+          description: 该供应商下的音色标识。
+          example: Serena
+
+    Character:
+      type: object
+      required: [id, revision, name, prompt, voice, avatar_status]
+      description: 一个角色的完整配置。字段语义见 PRD §13.1。
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 服务端生成的角色 id，换图、换音色、重建形象都不变（ID-02）。
+        revision:
+          type: integer
+          format: int64
+          description: 服务端的修改计数器，每次成功的编辑加一；客户端缓存据此判断先后。
+        name:
+          type: string
+          maxLength: 30
+          description: 角色名。
+        summary:
+          type: string
+          description: 角色简介；没有时为空字符串。
+        prompt:
+          type: string
+          maxLength: 50000
+          description: 完整 persona，用户原文。
+        opening_prompt:
+          type: string
+          maxLength: 200
+          description: 开场提示；没有时为空字符串。
+        action_style:
+          type: string
+          description: 动作风格；没有时为空字符串。
+        voice:
+          $ref: '#/components/schemas/VoiceSelection'
+        image_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 保留原图的标识，90 天到期重建的来源（CHAR-08）；没有时为 `null`。
+        avatar_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 这个角色的形象资产；官方来源的角色为 `null`。
+        avatar_status:
+          type: string
+          enum: [created, processing, success, failed]
+          description: |
+            形象资产的处理状态；官方来源的角色固定为 `success`（目录只下发就绪的形象）。
+            `created`/`processing` 表示仍在处理，就绪与否以这里的查询为准，
+            不以创建响应为准（CHAR-03）。
+        official_character_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 官方来源的目录条目；自建照片的角色为 `null`。
+
+    CharacterList:
+      type: object
+      required: [characters]
+      properties:
+        characters:
+          type: array
+          items:
+            $ref: '#/components/schemas/Character'
+
+    CharacterWrite:
+      type: object
+      description: 新建角色的请求体。三种来源见接口说明；`source_character_id` 与其它内容字段互斥。
+      required: [name, prompt, voice]
+      properties:
+        name:
+          type: string
+          maxLength: 30
+          description: 角色名，必填（复制时可以省略以沿用来源值）。
+        summary:
+          type: string
+          description: 角色简介，可省略。
+        prompt:
+          type: string
+          maxLength: 50000
+          description: 完整 persona，必填（复制时可以省略以沿用来源值）。
+        opening_prompt:
+          type: string
+          maxLength: 200
+          description: 开场提示，可省略。
+        action_style:
+          type: string
+          description: 动作风格，可省略。
+        voice:
+          $ref: '#/components/schemas/VoiceSelection'
+        avatar_id:
+          type: string
+          format: uuid
+          description: 本账号的形象资产；与 `official_character_id` 互斥。
+        official_character_id:
+          type: string
+          format: uuid
+          description: 官方推荐形象目录条目；与 `avatar_id` 互斥。
+        source_character_id:
+          type: string
+          format: uuid
+          description: 复制来源；出现时正文其它内容字段可选（缺省沿用来源）。
+
+    CharacterEdit:
+      type: object
+      description: 编辑角色的请求体，稀疏更新：缺省的字段保留原值。
+      properties:
+        name:
+          type: string
+          maxLength: 30
+        summary:
+          type: string
+          description: 空字符串表示清空。
+        prompt:
+          type: string
+          maxLength: 50000
+        opening_prompt:
+          type: string
+          maxLength: 200
+          description: 空字符串表示清空。
+        action_style:
+          type: string
+          description: 空字符串表示清空。
+        voice:
+          $ref: '#/components/schemas/VoiceSelection'
+        avatar_id:
+          type: string
+          format: uuid
+          description: 换绑本账号的形象资产（CHAR-12 换图后由新资产接入）。

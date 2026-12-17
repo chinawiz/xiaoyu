@@ -7,7 +7,8 @@ import 'package:uuid/uuid.dart';
 
 import '../app/runtime.dart' as runtime;
 import '../application/call_coordinator.dart';
-import '../data/character_repository.dart';
+import '../data/hosted_character_repository.dart';
+import '../domain/hosted_character.dart';
 import '../domain/models.dart';
 import '../domain/official_character.dart';
 import '../domain/vidu_platform.dart';
@@ -47,7 +48,7 @@ final controllerProvider = Provider(
 // The selected image is a stable key while text and voice continue to change.
 // Disposing the page stops polling; a POST already sent can still persist its ID.
 final avatarPreparationProvider = StreamProvider.autoDispose
-    .family<Character, (Character, String)>((ref, selection) {
+    .family<HostedCharacter, (HostedCharacter, String)>((ref, selection) {
       var active = true;
       ref.onDispose(() => active = false);
       return ref
@@ -92,6 +93,9 @@ final messagesProvider = StreamProvider.family(
 );
 
 /// Presentation commands are the only entry to business operations from pages.
+/// Characters live on the hosted service (CHAR-05): saves go to it through the
+/// repository, which also owns the asset guards (CHAR-10/11/12) — nothing here
+/// re-implements them.
 class ScreenController {
   ScreenController(this._runtime, {Future<XFile?> Function()? pickPhoto})
     : _pickPhoto =
@@ -99,26 +103,31 @@ class ScreenController {
           (() => ImagePicker().pickImage(source: ImageSource.gallery));
   final runtime.AppRuntime _runtime;
   final Future<XFile?> Function() _pickPhoto;
-  final _edits = <String, CharacterRepository>{};
-  final _templates = <String, Character>{};
-  CharacterRepository _characters(String? editId) => editId == null
-      ? _runtime.characters
+  final _edits = <String, HostedCharacterRepository>{};
+  final _templates = <String, HostedCharacter>{};
+  HostedCharacterRepository _characters(String? editId) => editId == null
+      ? _runtime.hostedCharacters
       : _edits[editId] ?? (throw const AppFailure('avatarImageChanged'));
   CallCoordinator get calls => _runtime.calls;
 
-  /// Whether a call or an upload can reach the platform. Nothing in this version
-  /// enters a key, so for everybody it is false until the service takes these over.
+  /// Whether a call could reach the platform with a key of the user's own.
+  /// Nothing in this version enters a key, so for everybody it is false until
+  /// calls move to the service; character data needs no key, only a login.
   bool get hasCredential => _runtime.credentials.current != null;
+
+  /// Whether the pages act for a hosted login. Photos are prepared and
+  /// characters saved only for whoever is signed in.
+  bool get signedIn => _runtime.account.state.signedIn;
   String get profileId => _runtime.profileId;
   ViduPlatform get platform => _runtime.platform;
   File image(String path) => _runtime.local.image(path);
-  Future<Character?> character(String id, {String? editId}) async =>
+  Future<HostedCharacter?> character(String id, {String? editId}) async =>
       editId == null && _templates.containsKey(id)
       ? _templates[id]
       : _characters(editId).character(id);
-  Future<String> beginCharacterEdit(Character value) async {
+  Future<String> beginCharacterEdit(HostedCharacter value) async {
     final id = const Uuid().v4();
-    _edits[id] = await _runtime.characters.edit(value, id);
+    _edits[id] = await _runtime.hostedCharacters.edit(value, id);
     _templates.remove(value.id);
     return id;
   }
@@ -127,43 +136,92 @@ class ScreenController {
     await _edits.remove(editId)?.closeEdit(saved: saved);
   }
 
-  Character newCharacter() =>
-      Character(id: const Uuid().v4(), name: '', persona: '');
-  Future<Character> createOfficialCharacter(Json role) async {
-    final character = OfficialCharacter(role).draft(const Uuid().v4());
+  /// A draft the service has never seen: it has no service id (ID-02), and the
+  /// save mints one under this working copy's own id.
+  HostedCharacter newCharacter() =>
+      HostedCharacter(id: const Uuid().v4(), revision: 0, name: '', prompt: '');
+
+  /// The template of a recommended role (CHAR-09): the service owns the
+  /// asset, so the draft only carries the official source and the prefilled
+  /// words. Nothing is saved until the form says so (CHAR-11).
+  Future<HostedCharacter> createOfficialCharacter(Json role) async {
+    final template = OfficialCharacter(role);
+    final character = HostedCharacter(
+      id: const Uuid().v4(),
+      revision: 0,
+      name: template.name,
+      prompt: template.persona,
+      summary: template.description,
+      officialCharacterId: template.id,
+    );
     _templates[character.id] = character;
     return character;
   }
 
-  Future<void> saveCharacter(Character value, {String? editId}) async {
+  Future<void> saveCharacter(HostedCharacter value, {String? editId}) async {
     await _characters(editId).publish(value);
   }
 
-  Future<void> deleteCharacter(String id) => _runtime.local.deleteCharacter(id);
+  Future<void> deleteCharacter(String id) =>
+      _runtime.hostedCharacters.delete(id);
   Future<void> deleteCall(String id) => _runtime.local.deleteCall(id);
-  Future<Character> upload(Character c, {String? editId}) =>
+  Future<HostedCharacter> upload(HostedCharacter c, {String? editId}) =>
       _characters(editId).upload(c);
-  Future<Character> submitCharacter(Character c, {String? editId}) async {
+  Future<HostedCharacter> submitCharacter(
+    HostedCharacter c, {
+    String? editId,
+  }) async {
     final repository = _characters(editId);
     final result = await repository.submit(c);
     return repository.publish(result);
   }
 
-  Future<Character> refresh(Character c, {String? editId}) =>
+  Future<HostedCharacter> refresh(HostedCharacter c, {String? editId}) =>
       _characters(editId).refresh(c);
 
-  Stream<Character> preparePhoto(
-    Character image,
+  Future<HostedCharacter> choosePhoto(
+    HostedCharacter c, {
+    String? editId,
+  }) async {
+    final file = await _pickPhoto();
+    if (file == null) {
+      // A canceled picker returns what is saved now, so an asset that arrived
+      // in the background is not clobbered by the form's older copy.
+      final current = await character(c.id, editId: editId);
+      return current == null || current.imagePath != c.imagePath
+          ? c
+          : c.copyWith(
+              avatarId: current.avatarId,
+              assetStatus: current.assetStatus,
+              imageId: current.imageId,
+            );
+    }
+    final path = await _runtime.local.importImage(file, c.id);
+    // An own photo replaces whatever the character rode on, including an
+    // official source (CHAR-09).
+    final updated = c.copyWith(
+      imagePath: path,
+      avatarId: '',
+      assetStatus: AssetStatuses.draft,
+      imageId: '',
+      officialCharacterId: '',
+    );
+    await _characters(editId).saveDraft(updated);
+    return updated;
+  }
+
+  Stream<HostedCharacter> preparePhoto(
+    HostedCharacter image,
     bool Function() active, {
     String? editId,
   }) async* {
-    if (!hasCredential || !active()) return;
+    if (!signedIn || !active()) return;
     final repository = _characters(editId);
     var current = await repository.character(image.id);
     if (!active() || current == null || current.imagePath != image.imagePath) {
       return;
     }
-    if (current.assetStatus == 'uploadFailed') {
+    if (current.assetStatus == AssetStatuses.uploadFailed) {
       throw const AppFailure('avatarUploadFailed');
     }
     if (current.avatarId.isEmpty) {
@@ -174,7 +232,7 @@ class ScreenController {
     // Bound foreground polling; Submit can query again after the window ends.
     for (
       var i = 0;
-      i < 40 && {'created', 'processing'}.contains(current!.assetStatus);
+      i < 40 && AssetStatuses.pending(current!.assetStatus);
       i++
     ) {
       await Future<void>.delayed(const Duration(seconds: 3));
@@ -183,7 +241,7 @@ class ScreenController {
       if (saved == null ||
           saved.imagePath != image.imagePath ||
           saved.avatarId != current.avatarId ||
-          !hasCredential) {
+          !signedIn) {
         return;
       }
       current = await repository.refresh(saved);
@@ -192,56 +250,13 @@ class ScreenController {
     }
   }
 
-  Future<List<Json>> existing() => _runtime.characters.existing();
-  String assetStatus(Object? raw) => _runtime.characters.assetStatus(raw);
-  Future<Character> selectAsset(
-    Character c,
-    Json asset, {
-    String? editId,
-  }) async {
-    final credential = _runtime.credentials.current;
-    if (credential == null) throw const AppFailure('missingKey');
-    final updated = c.copyWith(
-      avatarId: '${asset['id']}',
-      assetStatus: assetStatus(asset['status']),
-      credentialId: credential.id,
-      imagePath: '',
-      sourceImageUrl: '${asset['image_uri'] ?? ''}',
-      officialRoleId: '',
-    );
-    await _characters(editId).saveDraft(updated);
-    return updated;
-  }
-
-  Future<Character> choosePhoto(Character c, {String? editId}) async {
-    final file = await _pickPhoto();
-    if (file == null) {
-      final current = await character(c.id, editId: editId);
-      return current == null || current.imagePath != c.imagePath
-          ? c
-          : c.copyWith(
-              avatarId: current.avatarId,
-              credentialId: current.credentialId,
-              assetStatus: current.assetStatus,
-            );
-    }
-    final path = await _runtime.local.importImage(file, c.id);
-    final updated = c.copyWith(
-      imagePath: path,
-      sourceImageUrl: '',
-      officialRoleId: '',
-      avatarId: '',
-      assetStatus: 'draft',
-      credentialId: '',
-    );
-    await _characters(editId).saveDraft(updated);
-    return updated;
-  }
-
-  Future<void> start(Character c) {
-    final credential = _runtime.credentials.current;
-    if (credential == null) throw const AppFailure('missingKey');
-    return calls.start(c, credential, profileId);
+  /// Starts the call for a ready character. No call can start yet: calls still
+  /// speak to the platform with a key of the user's own, and nothing in this
+  /// version enters one (the getter [hasCredential] is false for everybody).
+  /// M4 moves calls to the service, which is where this command gains its real
+  /// body over the hosted character.
+  Future<void> start(HostedCharacter c) async {
+    throw const AppFailure('missingKey');
   }
 
   Future<void> reconcile(CallRecord record) async {

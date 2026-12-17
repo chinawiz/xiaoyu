@@ -29,6 +29,9 @@ void main() {
   setUp(() {
     secure = MemorySecure();
     api = FakeHostedApi();
+    // The first token this clock hands out: it runs out at 12:15, so the
+    // renewal tests can advance the clock past it.
+    api.tokens = sessionTokens('access-1');
     now = DateTime.utc(2026, 1, 1, 12);
     session = AccountSession(
       api: api,

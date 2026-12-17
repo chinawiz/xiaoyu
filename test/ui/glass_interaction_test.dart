@@ -360,10 +360,12 @@ void main() {
       await reach(tester, 'draft-save');
       await tester.tap(find.byKey(const Key('draft-save')));
       await tester.pumpAndSettle();
-      final saved = await fixture.app.local.character('fixture-character');
+      final saved = await fixture.app.hostedCharacters.character(
+        'fixture-character',
+      );
       expect(saved!.summary, 'Saved summary');
-      expect(saved.voice, 'zh_female_vv_uranus_bigtts');
-      expect(saved.voiceProvider, VoiceProvider.doubao);
+      expect(saved.voice.id, 'zh_female_vv_uranus_bigtts');
+      expect(saved.voice.provider, VoiceProvider.doubao);
       unawaited(
         fixture.container.read(routerProvider).push('/edit/fixture-character'),
       );

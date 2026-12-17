@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/hosted_character.dart';
 import '../domain/language.dart';
 import '../domain/models.dart';
 import '../presentation/account_providers.dart';
@@ -98,7 +99,7 @@ class _XiaoyuAppState extends ConsumerState<XiaoyuApp>
   late final Future<void> Function(bool) _toggleScreenAwake;
   late final StreamSubscription<CallSnapshot> _callSubscription;
   late final AvatarStatusSync _avatarSync;
-  late final ProviderSubscription<AsyncValue<List<Character>>>
+  late final ProviderSubscription<AsyncValue<List<HostedCharacter>>>
   _avatarSubscription;
   late final GoRouter _router;
   Future<void> _screenOperation = Future.value();
@@ -110,6 +111,9 @@ class _XiaoyuAppState extends ConsumerState<XiaoyuApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _toggleScreenAwake = ref.read(screenAwakeProvider);
+    // Owns the hosted catalog pulls for as long as the app runs: the character
+    // list and the voice catalog follow the login (CHAR-05, VOICE-01).
+    ref.read(hostedCatalogSyncProvider);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground =
         lifecycle != AppLifecycleState.hidden &&
@@ -120,8 +124,10 @@ class _XiaoyuAppState extends ConsumerState<XiaoyuApp>
     });
     final runtime = ref.read(runtimeProvider);
     _avatarSync = AvatarStatusSync(
-      owner: () => runtime.credentials.current?.id,
-      refresh: runtime.characters.refresh,
+      // The account the login acts for; the cache only holds that account's
+      // rows (ID-03), so this both scopes the loop and stops it when signed out.
+      owner: () => runtime.account.accountId,
+      refresh: runtime.hostedCharacters.refresh,
     );
     _avatarSubscription = ref.listenManual(charactersProvider, (_, next) {
       final characters = next.asData?.value;

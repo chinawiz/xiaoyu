@@ -471,7 +471,7 @@ class _CallBackdrop extends StatelessWidget {
           video: call.video!,
         )
       else if (call.character != null)
-        Portrait(call.character!, height: double.infinity)
+        Portrait(call.character!.imagePath, height: double.infinity)
       else
         const _CallGlow(),
       // Keep the native video mounted beneath the loading cover. A rendered
@@ -572,7 +572,7 @@ class _ConnectingPresenceState extends State<_ConnectingPresence>
             child: ClipOval(
               child: widget.character == null
                   ? const Icon(Icons.person_outline)
-                  : Portrait(widget.character!, height: 88),
+                  : Portrait(widget.character!.imagePath, height: 88),
             ),
           ),
         ],
@@ -649,7 +649,7 @@ class CallTile extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: 48,
-            child: Portrait(record.character, height: 48),
+            child: Portrait(record.character.imagePath, height: 48),
           ),
           const SizedBox(width: 12),
           Expanded(

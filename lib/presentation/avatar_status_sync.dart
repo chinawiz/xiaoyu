@@ -1,12 +1,16 @@
 import 'dart:async';
 
-import '../domain/models.dart';
+import '../domain/hosted_character.dart';
+import '../domain/models.dart' show AppFailure;
 
-typedef _AssetKey = (String, String, String, String, String);
+typedef _AssetKey = (String, String, String, String);
 
 /// One bounded polling loop for saved avatars while the home route is visible.
-/// The loop is scoped to the account id it is given (PRD ID-03): only that
-/// account's waiting assets are queried.
+/// The loop is scoped to the account id it is given (PRD ID-03): it runs only
+/// while that account holds the login, and the character cache only ever holds
+/// that account's rows. Each query goes through the repository's [refresh],
+/// which shares one GET per asset and lands answers only where the picture,
+/// the asset and the account still match (CHAR-12).
 class AvatarStatusSync {
   AvatarStatusSync({
     required this.owner,
@@ -17,29 +21,27 @@ class AvatarStatusSync {
 
   /// The id of the account in the foreground, or `null` while signed out.
   final String? Function() owner;
-  final Future<Character> Function(Character) refresh;
+  final Future<HostedCharacter> Function(HostedCharacter) refresh;
   final Duration interval;
   final int maxAttempts;
   final _attempts = <_AssetKey, int>{};
-  List<Character> _characters = [];
+  List<HostedCharacter> _characters = [];
   Timer? _timer;
   bool _active = false, _disposed = false, _running = false, _wake = false;
 
-  _AssetKey _key(Character c) =>
-      (c.id, c.avatarId, c.credentialId, c.imagePath, c.sourceImageUrl);
+  _AssetKey _key(HostedCharacter c) =>
+      (c.id, c.avatarId, owner() ?? '', c.imagePath);
 
-  bool _pending(Character c) =>
-      c.avatarId.isNotEmpty &&
-      {'created', 'processing'}.contains(c.assetStatus);
+  bool _pending(HostedCharacter c) =>
+      c.avatarId.isNotEmpty && AssetStatuses.pending(c.assetStatus);
 
-  Iterable<Character> get _eligible => _characters.where(
-    (c) =>
-        _pending(c) &&
-        c.credentialId == owner() &&
-        (_attempts[_key(c)] ?? 0) < maxAttempts,
-  );
+  Iterable<HostedCharacter> get _eligible => owner() == null
+      ? const []
+      : _characters.where(
+          (c) => _pending(c) && (_attempts[_key(c)] ?? 0) < maxAttempts,
+        );
 
-  void update(List<Character> values) {
+  void update(List<HostedCharacter> values) {
     if (_disposed) return;
     final old = _characters.where(_pending).map(_key).toSet();
     _characters = values;
@@ -80,13 +82,12 @@ class AvatarStatusSync {
     _running = true;
     _wake = false;
     try {
-      final assets = _eligible.map((c) => (c.credentialId, c.avatarId)).toSet();
+      final assets = _characters.where(_pending).map((c) => c.avatarId).toSet();
       for (final asset in assets) {
         if (!_active || _disposed) break;
-        // Recheck after each await. References to one asset share the repo GET.
-        final current = _eligible
-            .where((c) => (c.credentialId, c.avatarId) == asset)
-            .toList();
+        // Recheck after each await; a signed-out account stops the loop.
+        final current = _eligible.where((c) => c.avatarId == asset).toList();
+        if (current.isEmpty) continue;
         await Future.wait(current.map(_refreshOne));
       }
     } finally {
@@ -97,7 +98,7 @@ class AvatarStatusSync {
     }
   }
 
-  Future<void> _refreshOne(Character c) async {
+  Future<void> _refreshOne(HostedCharacter c) async {
     final key = _key(c);
     _attempts[key] = (_attempts[key] ?? 0) + 1;
     try {

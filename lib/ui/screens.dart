@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app/locale_controller.dart';
+import '../domain/hosted_character.dart';
 import '../domain/models.dart';
 import '../domain/official_character.dart';
 import '../presentation/account_providers.dart';
@@ -223,7 +224,7 @@ class HomePanel extends ConsumerWidget {
               SizedBox(
                 width: 76,
                 child: characters.value?.firstOrNull != null
-                    ? Portrait(characters.value!.first, height: 80)
+                    ? Portrait(characters.value!.first.imagePath, height: 80)
                     : const Icon(
                         Icons.auto_awesome,
                         size: 44,
@@ -355,7 +356,7 @@ class _OfficialRoleCard extends ConsumerWidget {
 
 class _CharacterCard extends ConsumerWidget {
   const _CharacterCard(this.character);
-  final Character character;
+  final HostedCharacter character;
 
   Future<void> _chat(BuildContext context, WidgetRef ref) => guarded(
     context,
@@ -365,15 +366,16 @@ class _CharacterCard extends ConsumerWidget {
         unawaited(context.push('/call'));
         return;
       }
-      // Calls still reach the platform with a key of the user's own, which this
-      // version has no way to enter; the service makes them available later. Until
-      // then there is nothing to start a call with.
-      if (!controller.hasCredential) {
-        notice(context, context.s.error('missingKey'));
-        return;
-      }
+      // Finishing an unfinished role needs no key; editing goes straight there.
       if (!character.ready) {
         unawaited(context.push('/edit/${character.id}'));
+        return;
+      }
+      // Calls still reach the platform with a key of the user's own, which this
+      // version has no way to enter; the service makes them available later.
+      // Until then there is nothing to start a call with.
+      if (!controller.hasCredential) {
+        notice(context, context.s.error('missingKey'));
         return;
       }
       if (!await confirm(
@@ -393,7 +395,7 @@ class _CharacterCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => PortraitTile(
     key: Key('character-image-${character.id}'),
     actionLabel: '${context.s.chat} · ${character.name}',
-    image: portraitImage(character, ref.read(controllerProvider)),
+    image: portraitImage(character.imagePath, ref.read(controllerProvider)),
     name: character.name,
     description: character.summary.isEmpty
         ? context.s.status(character.assetStatus)

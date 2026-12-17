@@ -3,17 +3,19 @@ import 'models.dart';
 import 'vidu_platform.dart';
 import 'voice_catalog.dart';
 
-// The types here are pre-written from docs/BACKEND_CONTRACT_PROPOSAL.md §2 and
-// PRD §13.1 / §22.2 (角色缓存). Every wire shape carries the marker
-// “契约落地后复核”: when the service lands these paths in contracts/openapi.yaml,
-// each field is checked against the copy and the generated client, and this file
-// is adjusted to whatever the reviewed contract says.
+// The types here follow PRD §13.1 / §22.2 (角色缓存) and the reviewed contract
+// (contracts/openapi.yaml, 角色 group). The 2026-12-17 review checked every wire
+// shape below against that copy field by field, so the “契约落地后复核” markers
+// of the pre-contract draft are resolved: the service sends snake_case keys, the
+// avatar status words are created/processing/success/failed, and PATCH is a
+// sparse update over the same field names.
 
 /// The one vocabulary for avatar asset progress, shared by the service's words
 /// and the app's own working states.
 ///
 /// The service only ever reports [created], [processing], [success] and [failed]
-/// (their exact names are 契约落地后复核). The remaining words are local working
+/// (the exact words the reviewed contract's avatar_status enum carries). The
+/// remaining words are local working
 /// states that never come from the service: [draft] before any upload, [uploading]
 /// while a POST is in flight, [uploadUnknown] when a POST's result cannot be known
 /// (CHAR-10: kept, never resent automatically), and [uploadFailed] when the
@@ -157,7 +159,7 @@ class HostedCharacter {
   );
 
   /// What the local cache keeps. This is the app's own storage shape, not the
-  /// service's wire shape (契约落地后复核 applies to [fromWire] only).
+  /// service's wire shape (that is [fromWire]).
   Json toJson() => {
     'id': id,
     'revision': revision,
@@ -198,11 +200,12 @@ class HostedCharacter {
     );
   }
 
-  /// A character as the service sends it (契约落地后复核：字段名按
-  /// docs/BACKEND_CONTRACT_PROPOSAL.md §2.1 草图预写). An answer that misses a
-  /// required field, carries an empty id or a status word outside
-  /// [AssetStatuses.serverWords] is `protocol`; optional text fields the answer
-  /// leaves out stay empty.
+  /// A character as the service sends it (契约落地后复核 done 2026-12-17: the
+  /// keys and the status words match the reviewed contract's Character schema in
+  /// contracts/openapi.yaml, and the generated `wenyan_api` model round-trips the
+  /// same names). An answer that misses a required field, carries an empty id or
+  /// a status word outside [AssetStatuses.serverWords] is `protocol`; optional
+  /// text fields the answer leaves out stay empty.
   factory HostedCharacter.fromWire(Json json) {
     final status = textField(json, 'avatar_status');
     if (!AssetStatuses.serverWords.contains(status)) {
@@ -241,7 +244,7 @@ String textOr(Json json, String key) =>
 
 /// What the client sends to create a character. It carries no id: the service
 /// mints one (ID-02). An own asset and an official source exclude each other
-/// (docs/BACKEND_CONTRACT_PROPOSAL.md §2.2).
+/// (the reviewed contract's POST /v1/characters).
 class CharacterDraft {
   const CharacterDraft({
     this.id = '',
@@ -263,19 +266,26 @@ class CharacterDraft {
   final VoiceSelection voice;
   final String avatarId, officialCharacterId;
 
+  /// The create call's body as the reviewed contract spells it
+  /// (POST /v1/characters, CharacterWrite): snake_case keys, the voice as
+  /// `{provider, voice_id}`, and an own asset excluding an official source.
   Json toJson() => {
     'name': name,
     'summary': summary,
     'prompt': prompt,
-    'openingPrompt': openingPrompt,
-    'actionStyle': actionStyle,
-    'voice': {'provider': voice.provider.apiValue, 'id': voice.id},
-    'avatarId': avatarId,
-    'officialCharacterId': officialCharacterId,
+    'opening_prompt': openingPrompt,
+    'action_style': actionStyle,
+    'voice': {'provider': voice.provider.apiValue, 'voice_id': voice.id},
+    'avatar_id': avatarId,
+    'official_character_id': officialCharacterId,
   };
 }
 
-/// A partial update (契约落地后复核：PATCH 形态按提案 §2.4 待定项，先按稀疏字段预写).
+/// A partial update, as the reviewed contract's PATCH /v1/characters/{id}
+/// (CharacterEdit) receives it: sparse, absent keys keep the service's value and
+/// `voice` is swapped as one group. The contract's edit carries no
+/// `official_character_id` — the official source is fixed at creation — so
+/// [officialCharacterId] here stays a local-merge field the client never sends.
 class CharacterPatch {
   const CharacterPatch({
     this.name,
@@ -295,24 +305,27 @@ class CharacterPatch {
     if (name != null) 'name': name,
     if (summary != null) 'summary': summary,
     if (prompt != null) 'prompt': prompt,
-    if (openingPrompt != null) 'openingPrompt': openingPrompt,
-    if (actionStyle != null) 'actionStyle': actionStyle,
+    if (openingPrompt != null) 'opening_prompt': openingPrompt,
+    if (actionStyle != null) 'action_style': actionStyle,
     if (voice != null)
-      'voice': {'provider': voice!.provider.apiValue, 'id': voice!.id},
-    if (avatarId != null) 'avatarId': avatarId,
-    if (officialCharacterId != null) 'officialCharacterId': officialCharacterId,
+      'voice': {'provider': voice!.provider.apiValue, 'voice_id': voice!.id},
+    if (avatarId != null) 'avatar_id': avatarId,
+    if (officialCharacterId != null)
+      'official_character_id': officialCharacterId,
   };
 }
 
-/// The answer to creating an avatar asset (契约落地后复核：提案 §2.7 草图).
-/// The creation response is never taken as readiness (CHAR-03).
+/// The answer to creating an avatar asset (the reviewed contract's CreatedAvatar:
+/// `avatar_id` plus a status word). The creation response is never taken as
+/// readiness (CHAR-03).
 class CreatedAvatar {
   const CreatedAvatar({required this.avatarId, required this.status});
   final String avatarId;
   final String status;
 }
 
-/// The answer to a status query (契约落地后复核：提案 §2.8 草图).
+/// The answer to a status query (the reviewed contract's AvatarStatus, with
+/// `failure_reason` empty while absent).
 class AvatarStatusReport {
   const AvatarStatusReport({
     required this.avatarId,
@@ -326,8 +339,9 @@ class AvatarStatusReport {
   final String failureReason;
 }
 
-/// One official recommended character (契约落地后复核：提案 §2.9 草图).
-/// The service pre-builds these, every account shares them (PLAN.md 第 85 行).
+/// One official recommended character (the reviewed contract's
+/// OfficialCharacterEntry). The service pre-builds these, every account shares
+/// them (PLAN.md 第 85 行).
 class OfficialCharacterEntry {
   const OfficialCharacterEntry({
     required this.id,
@@ -362,9 +376,11 @@ void validateHostedCharacter(HostedCharacter c, {ViduPlatform? platform}) {
 }
 
 /// The same checks for what the client is about to send to create a character.
-/// An own asset and an official source exclude each other; whether a character
-/// may be created with neither (the save-during-upload case, CHAR-11) is a
-/// contract review item (提案 §2.2 待定), so neither is allowed here for now.
+/// An own asset and an official source exclude each other, and the reviewed
+/// contract holds the service to the same rule (POST /v1/characters: 自建必须带
+/// `avatar_id` 或 `official_character_id` 之一，两者不能同时出现 — 已核实).
+/// The neither case stays a local working state only (the save-during-upload
+/// flow, CHAR-11): the create call goes out only once one of the two exists.
 void validateCharacterDraft(CharacterDraft d, {ViduPlatform? platform}) {
   if (d.avatarId.isNotEmpty && d.officialCharacterId.isNotEmpty) {
     throw const AppFailure('characterFieldsIncomplete');

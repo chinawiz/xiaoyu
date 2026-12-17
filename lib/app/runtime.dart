@@ -7,8 +7,11 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../application/account_session.dart';
 import '../application/call_coordinator.dart';
 import '../application/update_gate.dart';
+import '../application/voice_catalog.dart';
 import '../data/character_repository.dart';
+import '../data/hosted_character_repository.dart';
 import '../data/local/call_store.dart';
+import '../data/local/hosted_character_cache.dart';
 import '../data/local/repositories.dart';
 import '../data/services/vidu_api.dart';
 import '../data/services/vidu_signaling.dart';
@@ -18,6 +21,7 @@ import '../data/services/app_version.dart';
 import '../data/services/official_catalog.dart';
 import '../data/services/microphone_permission.dart';
 import '../data/services/secure_login_store.dart';
+import '../domain/hosted_character.dart';
 import '../domain/hosted_ports.dart';
 import '../domain/language.dart';
 import '../domain/models.dart';
@@ -57,6 +61,12 @@ class AppRuntime {
       store: loginStore,
       now: now ?? DateTime.now,
     );
+    hostedCharacters = HostedCharacterRepository(
+      api: this.hosted,
+      session: account,
+      cache: HostedCharacterCache(local.db),
+      local: local,
+    );
     update = UpdateGate(
       loadConfig: () => account.authorized(this.hosted.config),
       currentVersion: currentVersion ?? appVersionFromPlatform,
@@ -75,6 +85,12 @@ class AppRuntime {
   late final UpdateGate update;
   final String profileId;
   final ViduPlatform platform;
+
+  /// The characters of the login (CHAR-05): the service is the authority and
+  /// the local cache keeps what it confirmed. This is what the pages read and
+  /// write; the V1 [CharacterRepository] below remains only for the call path
+  /// that has not moved to the service yet.
+  late final HostedCharacterRepository hostedCharacters;
   late final CharacterRepository characters;
   late final CallCoordinator calls;
 
@@ -137,9 +153,23 @@ final runtimeProvider = Provider<AppRuntime>(
 final screenAwakeProvider = Provider<Future<void> Function(bool)>((ref) {
   return (enabled) => WakelockPlus.toggle(enable: enabled);
 });
-final charactersProvider = StreamProvider(
-  (ref) => ref.watch(runtimeProvider).local.watchCharacters(),
-);
+
+/// The account the login currently acts for. It re-runs on every login change,
+/// so consumers of it are rebuilt when the acting account changes — including
+/// from nobody to somebody and back.
+final hostedAccountIdProvider = StreamProvider<String?>((ref) async* {
+  final runtime = ref.watch(runtimeProvider);
+  yield runtime.account.accountId;
+  yield* runtime.account.changes.map((_) => runtime.account.accountId);
+});
+
+/// The characters of the signed-in account, as the service last confirmed them
+/// (CHAR-05). The stream follows the acting account: without a login there is
+/// no account to read, and a login change re-opens the cache under the new id.
+final charactersProvider = StreamProvider<List<HostedCharacter>>((ref) {
+  ref.watch(hostedAccountIdProvider);
+  return ref.watch(runtimeProvider).hostedCharacters.watch();
+});
 final historyProvider = StreamProvider(
   (ref) => ref.watch(runtimeProvider).local.watchCalls(),
 );
@@ -149,6 +179,44 @@ final officialCatalogProvider = FutureProvider((ref) {
   );
   ref.onDispose(catalog.dispose);
   return catalog.load();
+});
+
+/// Keeps what a signed-in account sees current: the service's character list
+/// pulled into the cache (CHAR-05) and its voice catalog installed (VOICE-01).
+/// It follows the login, not every token swap: a renewal acts for the same
+/// account, so only a change of the acting account re-runs the pulls (a
+/// renewal emits a login change too). A failure leaves what is already
+/// installed in place — the pages never wait on this to show a character.
+final hostedCatalogSyncProvider = Provider<VoiceCatalogService>((ref) {
+  final runtime = ref.watch(runtimeProvider);
+  final voices = VoiceCatalogService(
+    api: runtime.hosted,
+    session: runtime.account,
+  );
+  String? lastAccountId;
+  void sync() {
+    final accountId = runtime.account.accountId;
+    final unchanged = accountId == lastAccountId;
+    lastAccountId = accountId;
+    if (accountId == null) {
+      voices.reset();
+      return;
+    }
+    if (unchanged) return;
+    // A failed pull is retried by the next login change; what the cache
+    // already holds keeps serving the pages either way.
+    unawaited(
+      runtime.hostedCharacters.list().catchError(
+        (Object _) => <HostedCharacter>[],
+      ),
+    );
+    unawaited(voices.refresh());
+  }
+
+  sync();
+  final subscription = runtime.account.changes.listen((_) => sync());
+  ref.onDispose(subscription.cancel);
+  return voices;
 });
 final messagesProvider = StreamProvider.family(
   (ref, String callId) =>
