@@ -17,14 +17,14 @@ const pending = Character(
 class _Fixture {
   _Fixture() {
     sync = AvatarStatusSync(
-      credential: () => credential,
+      owner: () => owner,
       refresh: (c) {
         queries.add(c);
         return query(c);
       },
     );
   }
-  Credential? credential = const Credential('offline-account', 'offline-key');
+  String? owner = 'offline-account';
   final queries = <Character>[];
   Future<Character> Function(Character) query = (c) async => c;
   late final AvatarStatusSync sync;
@@ -145,10 +145,10 @@ void main() {
       f.sync.setActive(true);
       await tester.pump();
       expect(f.queries.map((c) => c.id), ['role']);
-      f.credential = null;
+      f.owner = null;
       await tester.pump(const Duration(seconds: 3));
       expect(f.queries, hasLength(1));
-      f.credential = const Credential('other-account', 'other-offline-key');
+      f.owner = 'other-account';
       f.sync.setActive(false);
       f.sync.setActive(true);
       await tester.pump();

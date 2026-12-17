@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:xiaoyu/domain/hosted_account.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/domain/hosted_ports.dart';
+import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/domain/voice_catalog.dart';
 
 /// A hosted service that answers from a script and records what the app asked of it.
 /// Tokens here are made up and only ever meet fakes.
@@ -54,6 +57,46 @@ class FakeHostedApi implements HostedApi {
 
   /// While set, `quota` waits for it before answering.
   Completer<void>? quotaGate;
+
+  // The characters-and-assets half (M3). The fake plays the service against the
+  // reviewed sketches: it validates like the service would, mints its own ids,
+  // and advances each avatar through created → processing → success, one word
+  // per status query, shared by every caller that asks (PLAN.md 第 110 行).
+  final charactersById = <String, HostedCharacter>{};
+  final createCalls = <CharacterDraft>[];
+  final updateCalls = <(String, CharacterPatch)>[];
+  final deleteCalls = <String>[];
+  final imageUploads = <({String name, List<int> bytes})>[];
+  final avatarCreations = <String>[];
+  final statusQueries = <String>[];
+  final voicesQueries = <String>[];
+  final officialQueries = <String>[];
+
+  /// The per-avatar status words, one query apart. Deleteing a character never
+  /// removes these: shared assets are not cascade-deleted (CHAR-07).
+  final avatarScripts = <String, List<String>>{};
+
+  /// What each call fails with, once set. Unknown characters and avatars fail
+  /// with `notFound`; creating past [maxCharacters] fails with `characterLimit`.
+  Object? charactersFailure, createFailure, updateFailure, deleteFailure;
+  Object? uploadImageFailure, createAvatarFailure, statusFailure;
+  Object? voicesFailure, officialFailure;
+
+  /// The largest character count this fake accepts (the config's max_characters;
+  /// PLAN.md 第 41 行 makes five the default).
+  int maxCharacters = 5;
+
+  /// What `voices` and `officialCharacters` answer: versioned catalogs.
+  VoiceCatalogSnapshot voiceCatalog = const VoiceCatalogSnapshot(
+    version: 'fake-voices-1',
+    voices: [],
+  );
+  OfficialCharacterCatalog officialCatalog = const OfficialCharacterCatalog(
+    version: 'fake-official-1',
+    items: [],
+  );
+
+  int _charactersMinted = 0, _imagesMinted = 0, _avatarsMinted = 0;
 
   @override
   Future<void> requestCode(String email) async {
@@ -109,5 +152,158 @@ class FakeHostedApi implements HostedApi {
     await quotaGate?.future;
     if (authorizedFailures.isNotEmpty) throw authorizedFailures.removeAt(0);
     return balance;
+  }
+
+  @override
+  Future<List<HostedCharacter>> characters(String accessToken) async {
+    authorizedCalls.add(accessToken);
+    if (charactersFailure case final failure?) throw failure;
+    return charactersById.values.toList();
+  }
+
+  @override
+  Future<HostedCharacter> character(String accessToken, String id) async {
+    authorizedCalls.add(accessToken);
+    final found = charactersById[id];
+    if (found == null) throw const AppFailure('notFound');
+    return found;
+  }
+
+  @override
+  Future<HostedCharacter> createCharacter(
+    String accessToken,
+    CharacterDraft draft,
+  ) async {
+    authorizedCalls.add(accessToken);
+    if (createFailure case final failure?) throw failure;
+    // The service rejects what the client should have checked before sending.
+    validateCharacterDraft(draft);
+    if (charactersById.length >= maxCharacters) {
+      throw const AppFailure('characterLimit');
+    }
+    // An own asset rides the state its script is at right now; a character from
+    // an official source is ready through the asset the service owns (CHAR-09).
+    final status = switch (draft) {
+      _ when draft.officialCharacterId.isNotEmpty => AssetStatuses.success,
+      _ when draft.avatarId.isEmpty => AssetStatuses.draft,
+      _ => avatarScripts[draft.avatarId]?.first ?? AssetStatuses.processing,
+    };
+    final character = HostedCharacter(
+      id: 'srv-role-${++_charactersMinted}',
+      revision: _charactersMinted,
+      name: draft.name,
+      summary: draft.summary,
+      prompt: draft.prompt,
+      openingPrompt: draft.openingPrompt,
+      actionStyle: draft.actionStyle,
+      voice: draft.voice,
+      avatarId: draft.avatarId,
+      assetStatus: status,
+      officialCharacterId: draft.officialCharacterId,
+    );
+    createCalls.add(draft);
+    charactersById[character.id] = character;
+    return character;
+  }
+
+  @override
+  Future<HostedCharacter> updateCharacter(
+    String accessToken,
+    String id,
+    CharacterPatch patch,
+  ) async {
+    authorizedCalls.add(accessToken);
+    if (updateFailure case final failure?) throw failure;
+    final current = charactersById[id];
+    if (current == null) throw const AppFailure('notFound');
+    if (patch.prompt != null &&
+        (patch.prompt!.isEmpty || patch.prompt!.runes.length > 50000)) {
+      throw const AppFailure('characterFieldsIncomplete');
+    }
+    final updated = current.copyWith(
+      name: patch.name,
+      summary: patch.summary,
+      prompt: patch.prompt,
+      openingPrompt: patch.openingPrompt,
+      actionStyle: patch.actionStyle,
+      voice: patch.voice,
+      avatarId: patch.avatarId,
+      officialCharacterId: patch.officialCharacterId,
+      revision: current.revision + 1,
+    );
+    charactersById[id] = updated;
+    updateCalls.add((id, patch));
+    return updated;
+  }
+
+  @override
+  Future<void> deleteCharacter(String accessToken, String id) async {
+    authorizedCalls.add(accessToken);
+    if (deleteFailure case final failure?) throw failure;
+    if (charactersById.remove(id) == null) {
+      throw const AppFailure('notFound');
+    }
+    deleteCalls.add(id);
+  }
+
+  @override
+  Future<String> uploadImage(
+    String accessToken, {
+    required String name,
+    required List<int> bytes,
+  }) async {
+    authorizedCalls.add(accessToken);
+    imageUploads.add((name: name, bytes: bytes));
+    if (uploadImageFailure case final failure?) throw failure;
+    return 'image-${++_imagesMinted}';
+  }
+
+  @override
+  Future<CreatedAvatar> createAvatar(String accessToken, String imageId) async {
+    authorizedCalls.add(accessToken);
+    avatarCreations.add(imageId);
+    if (createAvatarFailure case final failure?) throw failure;
+    final avatarId = 'avatar-${++_avatarsMinted}';
+    // The creation response itself is never readiness (CHAR-03): the first
+    // query reports `created`.
+    avatarScripts[avatarId] = [
+      AssetStatuses.created,
+      AssetStatuses.processing,
+      AssetStatuses.success,
+    ];
+    return CreatedAvatar(avatarId: avatarId, status: AssetStatuses.created);
+  }
+
+  @override
+  Future<AvatarStatusReport> avatarStatus(
+    String accessToken,
+    String avatarId,
+  ) async {
+    authorizedCalls.add(accessToken);
+    statusQueries.add(avatarId);
+    if (statusFailure case final failure?) throw failure;
+    final script = avatarScripts[avatarId];
+    if (script == null) throw const AppFailure('notFound');
+    final status = script.first;
+    if (script.length > 1) script.removeAt(0);
+    return AvatarStatusReport(avatarId: avatarId, status: status);
+  }
+
+  @override
+  Future<OfficialCharacterCatalog> officialCharacters(
+    String accessToken,
+  ) async {
+    authorizedCalls.add(accessToken);
+    officialQueries.add(accessToken);
+    if (officialFailure case final failure?) throw failure;
+    return officialCatalog;
+  }
+
+  @override
+  Future<VoiceCatalogSnapshot> voices(String accessToken) async {
+    authorizedCalls.add(accessToken);
+    voicesQueries.add(accessToken);
+    if (voicesFailure case final failure?) throw failure;
+    return voiceCatalog;
   }
 }

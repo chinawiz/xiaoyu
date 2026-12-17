@@ -27,9 +27,13 @@ class LocalRepository {
       .insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
   Future<void> deleteSetting(String key) async =>
       (db.delete(db.settings)..where((t) => t.key.equals(key))).go();
-  Future<void> clearEditingSessions() async => (db.delete(
-    db.settings,
-  )..where((t) => t.key.like('characterEdit.%'))).go();
+  Future<void> clearEditingSessions() async =>
+      (db.delete(db.settings)..where(
+            (t) =>
+                t.key.like('characterEdit.%') |
+                t.key.like('hostedCharacterEdit.%'),
+          ))
+          .go();
   Future<String> profileId() async {
     final existing = await setting('profileId');
     if (existing != null) return existing;

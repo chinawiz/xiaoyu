@@ -40,11 +40,65 @@ class VoiceOption {
   }
 }
 
-/// Realtime voices published for one Vidu environment.
-List<VoiceOption> voicesFor(ViduPlatform platform) => switch (platform) {
-  ViduPlatform.cn => officialVoices,
-  ViduPlatform.intl => intlVoices,
-};
+/// The catalog as one delivery carries it, with the version the service gave it
+/// (VOICE-01: 目录由后端下发并带版本号).
+class VoiceCatalogSnapshot {
+  const VoiceCatalogSnapshot({required this.version, required this.voices});
+  final String version;
+  final List<VoiceOption> voices;
+}
+
+/// Where a catalog comes from. The bundled one ships with the app as the
+/// fallback; the service delivers one that stands in for it (VOICE-01).
+abstract class VoiceCatalogSource {
+  Future<VoiceCatalogSnapshot> load();
+}
+
+/// The catalog compiled into this build, mapped by Vidu environment. It never
+/// consults [ActiveVoiceCatalog], so it stays the plain bundled fallback.
+class BundledVoiceCatalogSource implements VoiceCatalogSource {
+  const BundledVoiceCatalogSource(this.platform);
+  final ViduPlatform platform;
+  @override
+  Future<VoiceCatalogSnapshot> load() async => VoiceCatalogSnapshot(
+    version: bundledCatalogVersion,
+    voices: switch (platform) {
+      ViduPlatform.cn => officialVoices,
+      ViduPlatform.intl => intlVoices,
+    },
+  );
+}
+
+/// The version the bundled fallback travels under: not a service version.
+const bundledCatalogVersion = 'bundled';
+
+/// The catalog the service last delivered. `voicesFor`, `findVoice` and
+/// `isCompatibleVoice` read it before the bundled fallback, so pages keep their
+/// code while the application layer swaps the source (VOICE-01). The
+/// application layer installs it after a fetch and resets it when the login
+/// ends; tests install their own.
+class ActiveVoiceCatalog {
+  ActiveVoiceCatalog._();
+  static VoiceCatalogSnapshot? _snapshot;
+
+  /// What the service last delivered, `null` while only the bundle is in use.
+  static VoiceCatalogSnapshot? get installed => _snapshot;
+
+  static void install(VoiceCatalogSnapshot snapshot) => _snapshot = snapshot;
+  static void reset() => _snapshot = null;
+}
+
+/// Realtime voices published for one Vidu environment: what the service last
+/// delivered when it has, otherwise the bundled catalog for that environment.
+/// The hosted service delivers the global catalog (VOICE-01: 以 Vidu 国际站为准).
+List<VoiceOption> voicesFor(ViduPlatform platform) {
+  final delivered = ActiveVoiceCatalog.installed;
+  if (delivered != null) return delivered.voices;
+  return switch (platform) {
+    ViduPlatform.cn => officialVoices,
+    ViduPlatform.intl => intlVoices,
+  };
+}
 
 VoiceOption? findVoice(
   VoiceProvider provider,

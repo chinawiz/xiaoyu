@@ -5,15 +5,18 @@ import '../domain/models.dart';
 typedef _AssetKey = (String, String, String, String, String);
 
 /// One bounded polling loop for saved avatars while the home route is visible.
+/// The loop is scoped to the account id it is given (PRD ID-03): only that
+/// account's waiting assets are queried.
 class AvatarStatusSync {
   AvatarStatusSync({
-    required this.credential,
+    required this.owner,
     required this.refresh,
     this.interval = const Duration(seconds: 3),
     this.maxAttempts = 40,
   });
 
-  final Credential? Function() credential;
+  /// The id of the account in the foreground, or `null` while signed out.
+  final String? Function() owner;
   final Future<Character> Function(Character) refresh;
   final Duration interval;
   final int maxAttempts;
@@ -32,7 +35,7 @@ class AvatarStatusSync {
   Iterable<Character> get _eligible => _characters.where(
     (c) =>
         _pending(c) &&
-        c.credentialId == credential()?.id &&
+        c.credentialId == owner() &&
         (_attempts[_key(c)] ?? 0) < maxAttempts,
   );
 

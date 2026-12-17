@@ -3,7 +3,9 @@ import 'package:tonik_util/tonik_util.dart';
 import 'package:wenyan_api/wenyan_api.dart' as api;
 
 import '../../domain/hosted_account.dart';
+import '../../domain/hosted_character.dart';
 import '../../domain/hosted_ports.dart';
+import '../../domain/voice_catalog.dart' show VoiceCatalogSnapshot;
 import '../../domain/models.dart';
 
 /// Talks to the hosted service through the client generated from its API contract
@@ -149,6 +151,63 @@ class HostedClient implements HostedApi {
       },
     );
   }
+
+  // The characters-and-assets calls have no contract yet: the endpoints are
+  // under review in docs/BACKEND_CONTRACT_PROPOSAL.md §2, and contracts/ is the
+  // service repository's to extend. Nothing here may pretend an answer for a
+  // call the contract has not promised, so each of them refuses loudly until
+  // the reviewed contract lands and the generated client carries it (契约落地后
+  // 复核：那时逐一换成对生成客户端的读取).
+  Never _contractPending() => throw const AppFailure('contractPending');
+
+  @override
+  Future<List<HostedCharacter>> characters(String accessToken) =>
+      _contractPending();
+
+  @override
+  Future<HostedCharacter> createCharacter(
+    String accessToken,
+    CharacterDraft draft,
+  ) => _contractPending();
+
+  @override
+  Future<HostedCharacter> character(String accessToken, String id) =>
+      _contractPending();
+
+  @override
+  Future<HostedCharacter> updateCharacter(
+    String accessToken,
+    String id,
+    CharacterPatch patch,
+  ) => _contractPending();
+
+  @override
+  Future<void> deleteCharacter(String accessToken, String id) =>
+      _contractPending();
+
+  @override
+  Future<String> uploadImage(
+    String accessToken, {
+    required String name,
+    required List<int> bytes,
+  }) => _contractPending();
+
+  @override
+  Future<CreatedAvatar> createAvatar(String accessToken, String imageId) =>
+      _contractPending();
+
+  @override
+  Future<AvatarStatusReport> avatarStatus(
+    String accessToken,
+    String avatarId,
+  ) => _contractPending();
+
+  @override
+  Future<OfficialCharacterCatalog> officialCharacters(String accessToken) =>
+      _contractPending();
+
+  @override
+  Future<VoiceCatalogSnapshot> voices(String accessToken) => _contractPending();
 
   void _requireAddress() {
     // Without an address there is nothing to reach; saying "network" would send whoever

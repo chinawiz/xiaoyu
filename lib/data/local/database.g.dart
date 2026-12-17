@@ -1837,6 +1837,943 @@ class MessagesCompanion extends UpdateCompanion<Message> {
   }
 }
 
+class $HostedCharactersTable extends HostedCharacters
+    with TableInfo<$HostedCharactersTable, HostedCharacterRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HostedCharactersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _summaryMeta = const VerificationMeta(
+    'summary',
+  );
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _promptMeta = const VerificationMeta('prompt');
+  @override
+  late final GeneratedColumn<String> prompt = GeneratedColumn<String>(
+    'prompt',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _openingPromptMeta = const VerificationMeta(
+    'openingPrompt',
+  );
+  @override
+  late final GeneratedColumn<String> openingPrompt = GeneratedColumn<String>(
+    'opening_prompt',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actionStyleMeta = const VerificationMeta(
+    'actionStyle',
+  );
+  @override
+  late final GeneratedColumn<String> actionStyle = GeneratedColumn<String>(
+    'action_style',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _voiceProviderMeta = const VerificationMeta(
+    'voiceProvider',
+  );
+  @override
+  late final GeneratedColumn<String> voiceProvider = GeneratedColumn<String>(
+    'voice_provider',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _voiceIdMeta = const VerificationMeta(
+    'voiceId',
+  );
+  @override
+  late final GeneratedColumn<String> voiceId = GeneratedColumn<String>(
+    'voice_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _imageIdMeta = const VerificationMeta(
+    'imageId',
+  );
+  @override
+  late final GeneratedColumn<String> imageId = GeneratedColumn<String>(
+    'image_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
+  @override
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _avatarIdMeta = const VerificationMeta(
+    'avatarId',
+  );
+  @override
+  late final GeneratedColumn<String> avatarId = GeneratedColumn<String>(
+    'avatar_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _assetStatusMeta = const VerificationMeta(
+    'assetStatus',
+  );
+  @override
+  late final GeneratedColumn<String> assetStatus = GeneratedColumn<String>(
+    'asset_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _officialCharacterIdMeta =
+      const VerificationMeta('officialCharacterId');
+  @override
+  late final GeneratedColumn<String> officialCharacterId =
+      GeneratedColumn<String>(
+        'official_character_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    accountId,
+    id,
+    name,
+    summary,
+    prompt,
+    openingPrompt,
+    actionStyle,
+    voiceProvider,
+    voiceId,
+    imageId,
+    imagePath,
+    avatarId,
+    assetStatus,
+    officialCharacterId,
+    revision,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'hosted_characters';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HostedCharacterRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('summary')) {
+      context.handle(
+        _summaryMeta,
+        summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_summaryMeta);
+    }
+    if (data.containsKey('prompt')) {
+      context.handle(
+        _promptMeta,
+        prompt.isAcceptableOrUnknown(data['prompt']!, _promptMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_promptMeta);
+    }
+    if (data.containsKey('opening_prompt')) {
+      context.handle(
+        _openingPromptMeta,
+        openingPrompt.isAcceptableOrUnknown(
+          data['opening_prompt']!,
+          _openingPromptMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_openingPromptMeta);
+    }
+    if (data.containsKey('action_style')) {
+      context.handle(
+        _actionStyleMeta,
+        actionStyle.isAcceptableOrUnknown(
+          data['action_style']!,
+          _actionStyleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_actionStyleMeta);
+    }
+    if (data.containsKey('voice_provider')) {
+      context.handle(
+        _voiceProviderMeta,
+        voiceProvider.isAcceptableOrUnknown(
+          data['voice_provider']!,
+          _voiceProviderMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_voiceProviderMeta);
+    }
+    if (data.containsKey('voice_id')) {
+      context.handle(
+        _voiceIdMeta,
+        voiceId.isAcceptableOrUnknown(data['voice_id']!, _voiceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_voiceIdMeta);
+    }
+    if (data.containsKey('image_id')) {
+      context.handle(
+        _imageIdMeta,
+        imageId.isAcceptableOrUnknown(data['image_id']!, _imageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_imageIdMeta);
+    }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_imagePathMeta);
+    }
+    if (data.containsKey('avatar_id')) {
+      context.handle(
+        _avatarIdMeta,
+        avatarId.isAcceptableOrUnknown(data['avatar_id']!, _avatarIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_avatarIdMeta);
+    }
+    if (data.containsKey('asset_status')) {
+      context.handle(
+        _assetStatusMeta,
+        assetStatus.isAcceptableOrUnknown(
+          data['asset_status']!,
+          _assetStatusMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_assetStatusMeta);
+    }
+    if (data.containsKey('official_character_id')) {
+      context.handle(
+        _officialCharacterIdMeta,
+        officialCharacterId.isAcceptableOrUnknown(
+          data['official_character_id']!,
+          _officialCharacterIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_officialCharacterIdMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_revisionMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {accountId, id};
+  @override
+  HostedCharacterRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HostedCharacterRow(
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      )!,
+      prompt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prompt'],
+      )!,
+      openingPrompt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}opening_prompt'],
+      )!,
+      actionStyle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action_style'],
+      )!,
+      voiceProvider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}voice_provider'],
+      )!,
+      voiceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}voice_id'],
+      )!,
+      imageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_id'],
+      )!,
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      )!,
+      avatarId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}avatar_id'],
+      )!,
+      assetStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_status'],
+      )!,
+      officialCharacterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}official_character_id'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HostedCharactersTable createAlias(String alias) {
+    return $HostedCharactersTable(attachedDatabase, alias);
+  }
+}
+
+class HostedCharacterRow extends DataClass
+    implements Insertable<HostedCharacterRow> {
+  /// The account the character belongs to. Everything is partitioned by it.
+  final String accountId;
+
+  /// The service's character id, stable across image, voice and asset rebuilds
+  /// (ID-02). The client never mints one.
+  final String id;
+  final String name;
+  final String summary;
+  final String prompt;
+  final String openingPrompt;
+  final String actionStyle;
+  final String voiceProvider;
+  final String voiceId;
+
+  /// The kept original image the 90-day rebuild needs (CHAR-08).
+  final String imageId;
+
+  /// The app-private copy of the same picture (PRD §13.1 头像与原图).
+  final String imagePath;
+
+  /// The Vidu avatar asset and its progress (CHAR-03/CHAR-12).
+  final String avatarId;
+  final String assetStatus;
+
+  /// The official catalog entry this character was created from (CHAR-09).
+  final String officialCharacterId;
+
+  /// The service's change counter, for cache reconciliation.
+  final int revision;
+  final DateTime updatedAt;
+  const HostedCharacterRow({
+    required this.accountId,
+    required this.id,
+    required this.name,
+    required this.summary,
+    required this.prompt,
+    required this.openingPrompt,
+    required this.actionStyle,
+    required this.voiceProvider,
+    required this.voiceId,
+    required this.imageId,
+    required this.imagePath,
+    required this.avatarId,
+    required this.assetStatus,
+    required this.officialCharacterId,
+    required this.revision,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['account_id'] = Variable<String>(accountId);
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['summary'] = Variable<String>(summary);
+    map['prompt'] = Variable<String>(prompt);
+    map['opening_prompt'] = Variable<String>(openingPrompt);
+    map['action_style'] = Variable<String>(actionStyle);
+    map['voice_provider'] = Variable<String>(voiceProvider);
+    map['voice_id'] = Variable<String>(voiceId);
+    map['image_id'] = Variable<String>(imageId);
+    map['image_path'] = Variable<String>(imagePath);
+    map['avatar_id'] = Variable<String>(avatarId);
+    map['asset_status'] = Variable<String>(assetStatus);
+    map['official_character_id'] = Variable<String>(officialCharacterId);
+    map['revision'] = Variable<int>(revision);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  HostedCharactersCompanion toCompanion(bool nullToAbsent) {
+    return HostedCharactersCompanion(
+      accountId: Value(accountId),
+      id: Value(id),
+      name: Value(name),
+      summary: Value(summary),
+      prompt: Value(prompt),
+      openingPrompt: Value(openingPrompt),
+      actionStyle: Value(actionStyle),
+      voiceProvider: Value(voiceProvider),
+      voiceId: Value(voiceId),
+      imageId: Value(imageId),
+      imagePath: Value(imagePath),
+      avatarId: Value(avatarId),
+      assetStatus: Value(assetStatus),
+      officialCharacterId: Value(officialCharacterId),
+      revision: Value(revision),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory HostedCharacterRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HostedCharacterRow(
+      accountId: serializer.fromJson<String>(json['accountId']),
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      summary: serializer.fromJson<String>(json['summary']),
+      prompt: serializer.fromJson<String>(json['prompt']),
+      openingPrompt: serializer.fromJson<String>(json['openingPrompt']),
+      actionStyle: serializer.fromJson<String>(json['actionStyle']),
+      voiceProvider: serializer.fromJson<String>(json['voiceProvider']),
+      voiceId: serializer.fromJson<String>(json['voiceId']),
+      imageId: serializer.fromJson<String>(json['imageId']),
+      imagePath: serializer.fromJson<String>(json['imagePath']),
+      avatarId: serializer.fromJson<String>(json['avatarId']),
+      assetStatus: serializer.fromJson<String>(json['assetStatus']),
+      officialCharacterId: serializer.fromJson<String>(
+        json['officialCharacterId'],
+      ),
+      revision: serializer.fromJson<int>(json['revision']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'accountId': serializer.toJson<String>(accountId),
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'summary': serializer.toJson<String>(summary),
+      'prompt': serializer.toJson<String>(prompt),
+      'openingPrompt': serializer.toJson<String>(openingPrompt),
+      'actionStyle': serializer.toJson<String>(actionStyle),
+      'voiceProvider': serializer.toJson<String>(voiceProvider),
+      'voiceId': serializer.toJson<String>(voiceId),
+      'imageId': serializer.toJson<String>(imageId),
+      'imagePath': serializer.toJson<String>(imagePath),
+      'avatarId': serializer.toJson<String>(avatarId),
+      'assetStatus': serializer.toJson<String>(assetStatus),
+      'officialCharacterId': serializer.toJson<String>(officialCharacterId),
+      'revision': serializer.toJson<int>(revision),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  HostedCharacterRow copyWith({
+    String? accountId,
+    String? id,
+    String? name,
+    String? summary,
+    String? prompt,
+    String? openingPrompt,
+    String? actionStyle,
+    String? voiceProvider,
+    String? voiceId,
+    String? imageId,
+    String? imagePath,
+    String? avatarId,
+    String? assetStatus,
+    String? officialCharacterId,
+    int? revision,
+    DateTime? updatedAt,
+  }) => HostedCharacterRow(
+    accountId: accountId ?? this.accountId,
+    id: id ?? this.id,
+    name: name ?? this.name,
+    summary: summary ?? this.summary,
+    prompt: prompt ?? this.prompt,
+    openingPrompt: openingPrompt ?? this.openingPrompt,
+    actionStyle: actionStyle ?? this.actionStyle,
+    voiceProvider: voiceProvider ?? this.voiceProvider,
+    voiceId: voiceId ?? this.voiceId,
+    imageId: imageId ?? this.imageId,
+    imagePath: imagePath ?? this.imagePath,
+    avatarId: avatarId ?? this.avatarId,
+    assetStatus: assetStatus ?? this.assetStatus,
+    officialCharacterId: officialCharacterId ?? this.officialCharacterId,
+    revision: revision ?? this.revision,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  HostedCharacterRow copyWithCompanion(HostedCharactersCompanion data) {
+    return HostedCharacterRow(
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      prompt: data.prompt.present ? data.prompt.value : this.prompt,
+      openingPrompt: data.openingPrompt.present
+          ? data.openingPrompt.value
+          : this.openingPrompt,
+      actionStyle: data.actionStyle.present
+          ? data.actionStyle.value
+          : this.actionStyle,
+      voiceProvider: data.voiceProvider.present
+          ? data.voiceProvider.value
+          : this.voiceProvider,
+      voiceId: data.voiceId.present ? data.voiceId.value : this.voiceId,
+      imageId: data.imageId.present ? data.imageId.value : this.imageId,
+      imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
+      avatarId: data.avatarId.present ? data.avatarId.value : this.avatarId,
+      assetStatus: data.assetStatus.present
+          ? data.assetStatus.value
+          : this.assetStatus,
+      officialCharacterId: data.officialCharacterId.present
+          ? data.officialCharacterId.value
+          : this.officialCharacterId,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HostedCharacterRow(')
+          ..write('accountId: $accountId, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('summary: $summary, ')
+          ..write('prompt: $prompt, ')
+          ..write('openingPrompt: $openingPrompt, ')
+          ..write('actionStyle: $actionStyle, ')
+          ..write('voiceProvider: $voiceProvider, ')
+          ..write('voiceId: $voiceId, ')
+          ..write('imageId: $imageId, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('avatarId: $avatarId, ')
+          ..write('assetStatus: $assetStatus, ')
+          ..write('officialCharacterId: $officialCharacterId, ')
+          ..write('revision: $revision, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    accountId,
+    id,
+    name,
+    summary,
+    prompt,
+    openingPrompt,
+    actionStyle,
+    voiceProvider,
+    voiceId,
+    imageId,
+    imagePath,
+    avatarId,
+    assetStatus,
+    officialCharacterId,
+    revision,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HostedCharacterRow &&
+          other.accountId == this.accountId &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.summary == this.summary &&
+          other.prompt == this.prompt &&
+          other.openingPrompt == this.openingPrompt &&
+          other.actionStyle == this.actionStyle &&
+          other.voiceProvider == this.voiceProvider &&
+          other.voiceId == this.voiceId &&
+          other.imageId == this.imageId &&
+          other.imagePath == this.imagePath &&
+          other.avatarId == this.avatarId &&
+          other.assetStatus == this.assetStatus &&
+          other.officialCharacterId == this.officialCharacterId &&
+          other.revision == this.revision &&
+          other.updatedAt == this.updatedAt);
+}
+
+class HostedCharactersCompanion extends UpdateCompanion<HostedCharacterRow> {
+  final Value<String> accountId;
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> summary;
+  final Value<String> prompt;
+  final Value<String> openingPrompt;
+  final Value<String> actionStyle;
+  final Value<String> voiceProvider;
+  final Value<String> voiceId;
+  final Value<String> imageId;
+  final Value<String> imagePath;
+  final Value<String> avatarId;
+  final Value<String> assetStatus;
+  final Value<String> officialCharacterId;
+  final Value<int> revision;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const HostedCharactersCompanion({
+    this.accountId = const Value.absent(),
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.prompt = const Value.absent(),
+    this.openingPrompt = const Value.absent(),
+    this.actionStyle = const Value.absent(),
+    this.voiceProvider = const Value.absent(),
+    this.voiceId = const Value.absent(),
+    this.imageId = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.avatarId = const Value.absent(),
+    this.assetStatus = const Value.absent(),
+    this.officialCharacterId = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HostedCharactersCompanion.insert({
+    required String accountId,
+    required String id,
+    required String name,
+    required String summary,
+    required String prompt,
+    required String openingPrompt,
+    required String actionStyle,
+    required String voiceProvider,
+    required String voiceId,
+    required String imageId,
+    required String imagePath,
+    required String avatarId,
+    required String assetStatus,
+    required String officialCharacterId,
+    required int revision,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : accountId = Value(accountId),
+       id = Value(id),
+       name = Value(name),
+       summary = Value(summary),
+       prompt = Value(prompt),
+       openingPrompt = Value(openingPrompt),
+       actionStyle = Value(actionStyle),
+       voiceProvider = Value(voiceProvider),
+       voiceId = Value(voiceId),
+       imageId = Value(imageId),
+       imagePath = Value(imagePath),
+       avatarId = Value(avatarId),
+       assetStatus = Value(assetStatus),
+       officialCharacterId = Value(officialCharacterId),
+       revision = Value(revision),
+       updatedAt = Value(updatedAt);
+  static Insertable<HostedCharacterRow> custom({
+    Expression<String>? accountId,
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? summary,
+    Expression<String>? prompt,
+    Expression<String>? openingPrompt,
+    Expression<String>? actionStyle,
+    Expression<String>? voiceProvider,
+    Expression<String>? voiceId,
+    Expression<String>? imageId,
+    Expression<String>? imagePath,
+    Expression<String>? avatarId,
+    Expression<String>? assetStatus,
+    Expression<String>? officialCharacterId,
+    Expression<int>? revision,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (accountId != null) 'account_id': accountId,
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (summary != null) 'summary': summary,
+      if (prompt != null) 'prompt': prompt,
+      if (openingPrompt != null) 'opening_prompt': openingPrompt,
+      if (actionStyle != null) 'action_style': actionStyle,
+      if (voiceProvider != null) 'voice_provider': voiceProvider,
+      if (voiceId != null) 'voice_id': voiceId,
+      if (imageId != null) 'image_id': imageId,
+      if (imagePath != null) 'image_path': imagePath,
+      if (avatarId != null) 'avatar_id': avatarId,
+      if (assetStatus != null) 'asset_status': assetStatus,
+      if (officialCharacterId != null)
+        'official_character_id': officialCharacterId,
+      if (revision != null) 'revision': revision,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HostedCharactersCompanion copyWith({
+    Value<String>? accountId,
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? summary,
+    Value<String>? prompt,
+    Value<String>? openingPrompt,
+    Value<String>? actionStyle,
+    Value<String>? voiceProvider,
+    Value<String>? voiceId,
+    Value<String>? imageId,
+    Value<String>? imagePath,
+    Value<String>? avatarId,
+    Value<String>? assetStatus,
+    Value<String>? officialCharacterId,
+    Value<int>? revision,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return HostedCharactersCompanion(
+      accountId: accountId ?? this.accountId,
+      id: id ?? this.id,
+      name: name ?? this.name,
+      summary: summary ?? this.summary,
+      prompt: prompt ?? this.prompt,
+      openingPrompt: openingPrompt ?? this.openingPrompt,
+      actionStyle: actionStyle ?? this.actionStyle,
+      voiceProvider: voiceProvider ?? this.voiceProvider,
+      voiceId: voiceId ?? this.voiceId,
+      imageId: imageId ?? this.imageId,
+      imagePath: imagePath ?? this.imagePath,
+      avatarId: avatarId ?? this.avatarId,
+      assetStatus: assetStatus ?? this.assetStatus,
+      officialCharacterId: officialCharacterId ?? this.officialCharacterId,
+      revision: revision ?? this.revision,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (prompt.present) {
+      map['prompt'] = Variable<String>(prompt.value);
+    }
+    if (openingPrompt.present) {
+      map['opening_prompt'] = Variable<String>(openingPrompt.value);
+    }
+    if (actionStyle.present) {
+      map['action_style'] = Variable<String>(actionStyle.value);
+    }
+    if (voiceProvider.present) {
+      map['voice_provider'] = Variable<String>(voiceProvider.value);
+    }
+    if (voiceId.present) {
+      map['voice_id'] = Variable<String>(voiceId.value);
+    }
+    if (imageId.present) {
+      map['image_id'] = Variable<String>(imageId.value);
+    }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
+    }
+    if (avatarId.present) {
+      map['avatar_id'] = Variable<String>(avatarId.value);
+    }
+    if (assetStatus.present) {
+      map['asset_status'] = Variable<String>(assetStatus.value);
+    }
+    if (officialCharacterId.present) {
+      map['official_character_id'] = Variable<String>(
+        officialCharacterId.value,
+      );
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HostedCharactersCompanion(')
+          ..write('accountId: $accountId, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('summary: $summary, ')
+          ..write('prompt: $prompt, ')
+          ..write('openingPrompt: $openingPrompt, ')
+          ..write('actionStyle: $actionStyle, ')
+          ..write('voiceProvider: $voiceProvider, ')
+          ..write('voiceId: $voiceId, ')
+          ..write('imageId: $imageId, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('avatarId: $avatarId, ')
+          ..write('assetStatus: $assetStatus, ')
+          ..write('officialCharacterId: $officialCharacterId, ')
+          ..write('revision: $revision, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1844,6 +2781,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CharactersTable characters = $CharactersTable(this);
   late final $CallsTable calls = $CallsTable(this);
   late final $MessagesTable messages = $MessagesTable(this);
+  late final $HostedCharactersTable hostedCharacters = $HostedCharactersTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1853,6 +2793,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     characters,
     calls,
     messages,
+    hostedCharacters,
   ];
 }
 
@@ -3012,6 +3953,446 @@ typedef $$MessagesTableProcessedTableManager =
       Message,
       PrefetchHooks Function({bool callId})
     >;
+typedef $$HostedCharactersTableCreateCompanionBuilder =
+    HostedCharactersCompanion Function({
+      required String accountId,
+      required String id,
+      required String name,
+      required String summary,
+      required String prompt,
+      required String openingPrompt,
+      required String actionStyle,
+      required String voiceProvider,
+      required String voiceId,
+      required String imageId,
+      required String imagePath,
+      required String avatarId,
+      required String assetStatus,
+      required String officialCharacterId,
+      required int revision,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$HostedCharactersTableUpdateCompanionBuilder =
+    HostedCharactersCompanion Function({
+      Value<String> accountId,
+      Value<String> id,
+      Value<String> name,
+      Value<String> summary,
+      Value<String> prompt,
+      Value<String> openingPrompt,
+      Value<String> actionStyle,
+      Value<String> voiceProvider,
+      Value<String> voiceId,
+      Value<String> imageId,
+      Value<String> imagePath,
+      Value<String> avatarId,
+      Value<String> assetStatus,
+      Value<String> officialCharacterId,
+      Value<int> revision,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$HostedCharactersTableFilterComposer
+    extends Composer<_$AppDatabase, $HostedCharactersTable> {
+  $$HostedCharactersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get prompt => $composableBuilder(
+    column: $table.prompt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get openingPrompt => $composableBuilder(
+    column: $table.openingPrompt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actionStyle => $composableBuilder(
+    column: $table.actionStyle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get voiceProvider => $composableBuilder(
+    column: $table.voiceProvider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get voiceId => $composableBuilder(
+    column: $table.voiceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imageId => $composableBuilder(
+    column: $table.imageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get avatarId => $composableBuilder(
+    column: $table.avatarId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assetStatus => $composableBuilder(
+    column: $table.assetStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get officialCharacterId => $composableBuilder(
+    column: $table.officialCharacterId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HostedCharactersTableOrderingComposer
+    extends Composer<_$AppDatabase, $HostedCharactersTable> {
+  $$HostedCharactersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get prompt => $composableBuilder(
+    column: $table.prompt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get openingPrompt => $composableBuilder(
+    column: $table.openingPrompt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actionStyle => $composableBuilder(
+    column: $table.actionStyle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get voiceProvider => $composableBuilder(
+    column: $table.voiceProvider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get voiceId => $composableBuilder(
+    column: $table.voiceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imageId => $composableBuilder(
+    column: $table.imageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get avatarId => $composableBuilder(
+    column: $table.avatarId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assetStatus => $composableBuilder(
+    column: $table.assetStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get officialCharacterId => $composableBuilder(
+    column: $table.officialCharacterId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HostedCharactersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HostedCharactersTable> {
+  $$HostedCharactersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<String> get prompt =>
+      $composableBuilder(column: $table.prompt, builder: (column) => column);
+
+  GeneratedColumn<String> get openingPrompt => $composableBuilder(
+    column: $table.openingPrompt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get actionStyle => $composableBuilder(
+    column: $table.actionStyle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get voiceProvider => $composableBuilder(
+    column: $table.voiceProvider,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get voiceId =>
+      $composableBuilder(column: $table.voiceId, builder: (column) => column);
+
+  GeneratedColumn<String> get imageId =>
+      $composableBuilder(column: $table.imageId, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
+
+  GeneratedColumn<String> get avatarId =>
+      $composableBuilder(column: $table.avatarId, builder: (column) => column);
+
+  GeneratedColumn<String> get assetStatus => $composableBuilder(
+    column: $table.assetStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get officialCharacterId => $composableBuilder(
+    column: $table.officialCharacterId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$HostedCharactersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HostedCharactersTable,
+          HostedCharacterRow,
+          $$HostedCharactersTableFilterComposer,
+          $$HostedCharactersTableOrderingComposer,
+          $$HostedCharactersTableAnnotationComposer,
+          $$HostedCharactersTableCreateCompanionBuilder,
+          $$HostedCharactersTableUpdateCompanionBuilder,
+          (
+            HostedCharacterRow,
+            BaseReferences<
+              _$AppDatabase,
+              $HostedCharactersTable,
+              HostedCharacterRow
+            >,
+          ),
+          HostedCharacterRow,
+          PrefetchHooks Function()
+        > {
+  $$HostedCharactersTableTableManager(
+    _$AppDatabase db,
+    $HostedCharactersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HostedCharactersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HostedCharactersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HostedCharactersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> accountId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> summary = const Value.absent(),
+                Value<String> prompt = const Value.absent(),
+                Value<String> openingPrompt = const Value.absent(),
+                Value<String> actionStyle = const Value.absent(),
+                Value<String> voiceProvider = const Value.absent(),
+                Value<String> voiceId = const Value.absent(),
+                Value<String> imageId = const Value.absent(),
+                Value<String> imagePath = const Value.absent(),
+                Value<String> avatarId = const Value.absent(),
+                Value<String> assetStatus = const Value.absent(),
+                Value<String> officialCharacterId = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HostedCharactersCompanion(
+                accountId: accountId,
+                id: id,
+                name: name,
+                summary: summary,
+                prompt: prompt,
+                openingPrompt: openingPrompt,
+                actionStyle: actionStyle,
+                voiceProvider: voiceProvider,
+                voiceId: voiceId,
+                imageId: imageId,
+                imagePath: imagePath,
+                avatarId: avatarId,
+                assetStatus: assetStatus,
+                officialCharacterId: officialCharacterId,
+                revision: revision,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String accountId,
+                required String id,
+                required String name,
+                required String summary,
+                required String prompt,
+                required String openingPrompt,
+                required String actionStyle,
+                required String voiceProvider,
+                required String voiceId,
+                required String imageId,
+                required String imagePath,
+                required String avatarId,
+                required String assetStatus,
+                required String officialCharacterId,
+                required int revision,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => HostedCharactersCompanion.insert(
+                accountId: accountId,
+                id: id,
+                name: name,
+                summary: summary,
+                prompt: prompt,
+                openingPrompt: openingPrompt,
+                actionStyle: actionStyle,
+                voiceProvider: voiceProvider,
+                voiceId: voiceId,
+                imageId: imageId,
+                imagePath: imagePath,
+                avatarId: avatarId,
+                assetStatus: assetStatus,
+                officialCharacterId: officialCharacterId,
+                revision: revision,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HostedCharactersTable, HostedCharacterRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $HostedCharactersTable,
+                    HostedCharacterRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HostedCharactersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HostedCharactersTable,
+      HostedCharacterRow,
+      $$HostedCharactersTableFilterComposer,
+      $$HostedCharactersTableOrderingComposer,
+      $$HostedCharactersTableAnnotationComposer,
+      $$HostedCharactersTableCreateCompanionBuilder,
+      $$HostedCharactersTableUpdateCompanionBuilder,
+      (
+        HostedCharacterRow,
+        BaseReferences<
+          _$AppDatabase,
+          $HostedCharactersTable,
+          HostedCharacterRow
+        >,
+      ),
+      HostedCharacterRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3024,4 +4405,6 @@ class $AppDatabaseManager {
       $$CallsTableTableManager(_db, _db.calls);
   $$MessagesTableTableManager get messages =>
       $$MessagesTableTableManager(_db, _db.messages);
+  $$HostedCharactersTableTableManager get hostedCharacters =>
+      $$HostedCharactersTableTableManager(_db, _db.hostedCharacters);
 }

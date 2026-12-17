@@ -28,7 +28,7 @@ class AccountState {
 }
 
 /// The one login this device has, and the only place that handles its tokens.
-class AccountSession {
+class AccountSession implements HostedSession {
   // The names without the underscore are what callers write: `api:`, `store:`, `now:`.
   AccountSession({
     required this._api,
@@ -45,6 +45,11 @@ class AccountSession {
   HostedTokens? _tokens;
 
   AccountState get state => _state;
+
+  /// The account this login acts for, or `null` while signed out. Data layers
+  /// partition their caches by it (PRD ID-03) without touching tokens.
+  @override
+  String? get accountId => _state.account?.id;
 
   /// Emits the current state and every change after it.
   Stream<AccountState> get changes => _changes.stream;
@@ -112,11 +117,11 @@ class AccountSession {
   }
 
   /// Runs `call` with an access token the service will accept.
-  ///
   /// Calls that need a token at the same time wait for one renewal: presenting a refresh
   /// token twice makes the service end the login. A token the service refuses is traded in
   /// once and the call tried once more. A refused renewal ends the login on this device and
   /// throws `unauthorized`, as does calling with nobody signed in.
+  @override
   Future<T> authorized<T>(Future<T> Function(String accessToken) call) async {
     await restore();
     var accessToken = await _usableToken();

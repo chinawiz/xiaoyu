@@ -120,7 +120,7 @@ class _XiaoyuAppState extends ConsumerState<XiaoyuApp>
     });
     final runtime = ref.read(runtimeProvider);
     _avatarSync = AvatarStatusSync(
-      credential: () => runtime.credentials.current,
+      owner: () => runtime.credentials.current?.id,
       refresh: runtime.characters.refresh,
     );
     _avatarSubscription = ref.listenManual(charactersProvider, (_, next) {
