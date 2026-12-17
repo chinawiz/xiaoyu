@@ -676,3 +676,28 @@ Character 在既有 config JSON 增加 voiceProvider，旧记录默认为 qwen_o
 - **决策条目与 `pubspec.lock` 实际变化相抵（本文档上一条 UPD-01 记录）。** 原文写"`pubspec.lock` 无扰动"，而该任务实际把它从 transitive 改为 direct main。按复审建议改述为"仅依赖类别由 transitive 变为 'direct main'，解析结果不变"；对照依据：`git diff pubspec.lock` 全部变化恰为该一行，版本号 10.2.2 与 sha256 未变。
 
 验证（本轮当场执行）：`flutter test test/application/update_gate_test.dart test/domain/version_gate_test.dart` 先红后绿（终态 40 项全过，新增 6 项：命名用例 5 条与 compareVersions 坏值循环加溢出串一条）；全量 `flutter test` 935 项通过；`dart run tool/harness.dart check` 结果见本轮任务报告。改动留在工作副本，未 git commit。
+
+## 2026-12-16：M3 离线可做部分——角色域切托管端口的域/应用/数据三层与测试缝
+
+范围：只做 domain/application/data 三层与离线测试，不改 lib/ui、l10n、contracts/ 与 packages/wenyan_api。依据：PRD §13.1/§22.2（`docs/PRD.md:266-299`、`:485-498`）、`docs/BACKEND_CONTRACT_PROPOSAL.md` §2（同日整理的契约缺口提案）、`wenyan-server/PLAN.md` §7/§8。
+
+决定与理由：
+
+- **域模型并行新增，不替换旧 Character**。`lib/domain/hosted_character.dart` 新增 `HostedCharacter`（§13.1 七字段 + `revision` + 服务端 ID 语义，无 credentialId/memory）、`CharacterDraft`/`CharacterPatch`、`AssetStatuses`（服务端四词 + 本地工作状态词汇）与发送前校验。旧的 `lib/domain/models.dart` Character 保留：`lib/ui/account_editor.dart` 仍读 `c.memory` 与 `credentialId`（第 478-485、106、202 行），去掉字段必然牵出 UI 改动，属"待 UI"后续项；wire 形状逐字段标注"契约落地后复核"。
+- **端口扩展走 HostedApi，真实适配器显式拒答**。`lib/domain/hosted_ports.dart` 新增 characters/avatars/officialCharacters/voices 十个方法与 `HostedSession`（accountId + authorized）。`lib/data/services/hosted_api.dart` 对新方法统一抛 `AppFailure('contractPending')`：契约未落地（`contracts/openapi.yaml` 仍只有 7 条路径）时不能伪造任何服务端答案，也不能让调用静默走错。替代方案（独立端口接口拆分）否决：任务要求"在 HostedApi 端口上新增方法签名"，且拆分会造成两个并列端口。
+- **Drift schema v2 只增表不改旧表**。`HostedCharacters` 表（accountId+服务端 ID 复合主键，含 revision/imageId/imagePath/资产状态等列；`imagePath` 是 PRD §13.1"头像与原图保存 App 私有目录副本"的本地投影）与旧 `Characters` 表并存，迁移只 `createTable`，v1 数据原样保留——旧版本仓库仍由 V1 栈读写，删列会破坏现役 UI。迁移测试用 sqlite3 直连按 v1 精确 DDL 建库再升级（`test/data/local/hosted_schema_migration_test.dart`）。
+- **新增 `sqlite3: ^3.9.1` 仅入 dev_dependencies**。迁移测试需要按 v1 DDL 直建数据库；sqlite3 是 drift 的既有传递依赖，锁内版本 3.9.1 不变（`git diff pubspec.lock` 仅依赖类别 transitive→direct dev，无解析变化）。官方来源 https://pub.dev/packages/sqlite3 。
+- **端口仓库与 V1 仓库并存，不做运行时接线**。`lib/data/hosted_character_repository.dart` 面向 HostedApi + `HostedCharacterCache` 实现晚到响应不回填、换图护栏、结果不明不重发、编辑工作副本、账号分区（CHAR-10/11/12、ID-01/02/03），V1 的行为断言迁移为 `test/data/hosted_character_repository_test.dart` 34 项（先红后绿）。`AppRuntime`/`ScreenController` 仍接 V1 仓库：切接会改现役 UI 的数据流并牵出界面任务，列为待 UI 接线；届时旧 `character_preparation_test.dart`/`character_submit_test.dart` 随 V1 仓库一并退役。
+- **音色目录可注入**。`lib/domain/voice_catalog.dart` 加 `VoiceCatalogSnapshot`/`VoiceCatalogSource`/`BundledVoiceCatalogSource` 与 `ActiveVoiceCatalog`（服务端交付优先，打包目录兜底，VOICE-01/PLAN.md 第 231 行）；`lib/application/voice_catalog.dart` 负责拉取与安装、失败保底、登出重置。`voicesFor/findVoice/isCompatibleVoice` 签名不变，`lib/ui/voice_picker.dart` 无需改动（第 104 行仍读 `voicesFor`）。
+- **AvatarStatusSync 从凭证作用域改为账号 ID 作用域**。`credential: Credential? Function()` → `owner: String? Function()`；`lib/app/app.dart` 接线改传 `credentials.current?.id`。对现役 V1 数据流是等价重构（credentialId 字段仍是过滤键）；托管账号接线下传服务端账号 ID 即可复用同一循环。
+
+## 2026-12-17：升级门控 UI 视觉审查通过（用户过目）
+
+来源：用户对四张升级门控截图的审查答复"通过，记录存档"（2026-12-17）。
+
+- **审查对象与取证方式**：UPD-01 版本门控的强制升级墙与建议升级提示，简中/英文各一张，存档于 `docs/images/gate-review-2026-12-17/`。取证为 iPhone 18 Pro 模拟器跑真实 App：`--dart-define=WENYAN_API_BASE_URL` 指向本机 stub（仅绑定 127.0.0.1，按契约形状实现七个端点及运行中切档的控制端点），真实 HTTP 登录/登出、语言切换持久化、强制页"重新检查"按钮重读配置；截图由 App 写出，stub 与驱动脚本都在 `build/`（git 忽略），取证时仓库零改动。
+- **结论**：升级门控 UI 的 `visualReview` 记通过。此前 harness 对 ui 类任务把该项写死为 unverified（`tool/harness.dart`，视觉审查须在宿主由用户确认，CLI 不接受自填 passed），历次结办记录里它一直是未验证；本次通过依据是用户本人过目，不是自述，与该约束不冲突。
+- **非阻塞观察两条，留作后续**：① 强制升级墙暂无"去更新"外部入口（商店/下载页链接），内测期没有分发渠道，自洽；渠道就绪后需补。② 建议升级采用模态玻璃弹窗（不点掉不能用首页），用户接受该形态；若日后要被动横幅属新改动。
+- **取证说明**：简中截图里首页卡片名"Review role one/two"为英文，是截图时注入的离线假目录数据（避免真实外网请求），不是本地化缺陷；真实目录由后端下发（VOICE-01、CHAR-09）。
+
+验证：本条只改 `docs/DECISIONS.md` 与新增 `docs/images/gate-review-2026-12-17/` 四张 PNG，无生产代码改动；以 `dart run tool/harness.dart check` 通过为准。
