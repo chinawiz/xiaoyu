@@ -79,6 +79,11 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          gap(8),
+                          AiBadge(
+                            key: const Key('call-ai-badge'),
+                            label: s.aiCallLabel,
+                          ),
                           gap(14),
                           Text(
                             s.status(call.phase.name),
@@ -199,6 +204,25 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              // The voice and face are an AI companion, said
+                              // on the call itself (SAFE-06), in the top
+                              // chrome the video's own mark never enters
+                              // (SAFE-07).
+                              // Scaled down, never overflowing: the pill
+                              // holds the name and the timer on narrow
+                              // windows and large text as well.
+                              Flexible(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: AiBadge(
+                                      key: const Key('call-ai-badge'),
+                                      label: s.aiCallLabel,
+                                    ),
                                   ),
                                 ),
                               ),

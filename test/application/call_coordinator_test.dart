@@ -866,6 +866,25 @@ void main() {
   });
 
   test(
+    'backend rejections name their reason; sensitive words get their own word',
+    () async {
+      await reachConnected();
+      // SAFE-02: the service filters message content and answers with the
+      // reason it rejected the command for.
+      signal.controller.add({
+        'from': 'backend',
+        'event': 'rejected',
+        'reason': 'sensitiveWord',
+      });
+      expect(call.snapshot.error, 'sensitiveWord');
+      expect(call.snapshot.phase, CallPhase.connected);
+      // A frame without a reason keeps the generic fallback.
+      signal.controller.add({'from': 'backend', 'event': 'rejected'});
+      expect(call.snapshot.error, 'commandRejected');
+    },
+  );
+
+  test(
     'RTC failure releases resources while billing remains pending',
     () async {
       await reachConnected();

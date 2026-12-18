@@ -38,7 +38,7 @@ class _CallComposerState extends ConsumerState<CallComposer> {
     final s = context.s;
     final calls = ref.read(controllerProvider).calls;
     final call = ref.watch(callProvider).value ?? calls.snapshot;
-    ref.listen(callProvider, (_, next) {
+    ref.listen(callProvider, (previous, next) {
       if (next.hasValue &&
           !next.value!.interactive &&
           !closing &&
@@ -46,6 +46,14 @@ class _CallComposerState extends ConsumerState<CallComposer> {
         closing = true;
         // The call can end remotely or in the background while the sheet is open.
         Navigator.of(context).pop();
+        return;
+      }
+      // A refusal the service names after the command left (SAFE-02) shows in
+      // the send line, with the words the interface gives that reason.
+      final error = next.hasValue ? next.value!.error : null;
+      final shown = previous?.hasValue == true ? previous!.value!.error : null;
+      if (error != null && error != shown && mounted && !closing) {
+        setState(() => sendError = context.s.error(error));
       }
     });
     final platform = ref.read(controllerProvider).platform;

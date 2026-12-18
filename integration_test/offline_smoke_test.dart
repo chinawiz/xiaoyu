@@ -326,6 +326,12 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('launch-artwork')), findsNothing);
+      // A fresh device meets the adult-confirmation gate first (SAFE-04);
+      // confirming it once lets the whole smoke through, and the stored key
+      // keeps later launches of this run ungated.
+      expect(find.byKey(const Key('adult-gate-screen')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('adult-confirm')));
+      await tester.pumpAndSettle();
       final qualities = <String, String>{};
       Future<void> capture(String name) async {
         // Connecting deliberately keeps painting. Waiting for it to settle
@@ -523,6 +529,27 @@ void main() {
       unawaited(router.push('/edit/new'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('upload-photo')));
+      // SAFE-05: the bytes only leave the device after the photo's
+      // authorization is confirmed; declining is exercised in widget tests.
+      // Preparation starts polling once it is accepted, so this segment never
+      // pumpAndSettles — the dialog is awaited with bounded pumps instead.
+      for (
+        var attempt = 0;
+        attempt < 20 &&
+            find.byKey(const Key('confirm-accept')).evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.tap(find.byKey(const Key('confirm-accept')));
+      for (
+        var attempt = 0;
+        attempt < 10 &&
+            find.byKey(const Key('confirm-accept')).evaluate().isNotEmpty;
+        attempt++
+      ) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       // The chosen photo starts preparing at once (CHAR-10); the fake keeps the
       // original and mints its asset, and the upload state stays visible.
       for (

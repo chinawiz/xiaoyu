@@ -9,6 +9,8 @@ import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/app/runtime.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 
+import 'package:xiaoyu/presentation/adult_gate.dart';
+
 import '../support/fixture.dart';
 
 import 'package:xiaoyu/ui/account_editor.dart' show EditorScreen;
@@ -42,6 +44,8 @@ void main() {
       overrides: [
         runtimeProvider.overrideWithValue(fixture.app),
         screenAwakeProvider.overrideWithValue((_) async {}),
+        // These suites run on a device that confirmed long ago; the gate has its own suite.
+        storedAdultConfirmationProvider.overrideWithValue(true),
         controllerProvider.overrideWithValue(controller),
         officialCatalogProvider.overrideWith(
           (ref) async => const OfficialCharacterCatalog(
@@ -169,8 +173,14 @@ void main() {
           existing: existing,
           photo: true,
         );
+        // Picking the photo asks for the upload authorization first (SAFE-05);
+        // confirming is what brings the photo in as this form's change.
         await tester.tap(find.byKey(const Key('upload-photo')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('confirmation')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('confirm-accept')));
         await flush(tester);
+        expect(find.byKey(const Key('confirmation')), findsNothing);
         final before = await tester.runAsync(
           () => fixture.app.hostedCharacters.watch().first,
         );

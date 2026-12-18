@@ -143,7 +143,9 @@ class LocalRepository {
   /// copies still open. Called after the service confirmed DELETE /v1/me
   /// (AUTH-10): the service has deleted the data for good, so nothing here may
   /// keep showing it. Interrupted edit records go too. Language and device
-  /// settings are not account data and stay.
+  /// settings are not account data and stay — but the adult confirmation
+  /// (SAFE-04) goes with the account: whoever registers here next confirms
+  /// again before the pages come back.
   Future<void> clearAccountData() async => db.transaction(() async {
     await (db.delete(db.hostedCharacters)).go();
     await (db.delete(db.messages)).go();
@@ -151,7 +153,8 @@ class LocalRepository {
     await (db.delete(db.settings)..where(
           (t) =>
               t.key.like('characterEdit.%') |
-              t.key.like('hostedCharacterEdit.%'),
+              t.key.like('hostedCharacterEdit.%') |
+              t.key.equals('adultConfirmed'),
         ))
         .go();
   });

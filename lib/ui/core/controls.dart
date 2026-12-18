@@ -6,6 +6,34 @@ import 'package:flutter/services.dart';
 import 'design.dart';
 import '../../l10n/generated/app_localizations.dart';
 
+/// The word every character surface carries (SAFE-06: 界面标明角色是 AI). A
+/// compact chip for the tile's corner or the call's status line; it claims
+/// its own hits and stays on the chrome of the surface — never over the
+/// picture's lower region, where the platform's deep-synthesis mark is
+/// burned into the frames (SAFE-07).
+class AiBadge extends StatelessWidget {
+  const AiBadge({super.key, required this.label});
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: const Color(0xB317191F),
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: const Color(0x59C2B7FF)),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        fontSize: 10,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        color: XiaoyuDesign.lavender,
+      ),
+    ),
+  );
+}
+
 /// Only floating actions use glass; opaque and text actions use Flutter buttons.
 class AppButton extends StatelessWidget {
   const AppButton({

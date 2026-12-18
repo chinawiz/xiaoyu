@@ -318,6 +318,61 @@ void main() {
   }
 
   testWidgets(
+    'a backend sensitive-word refusal shows its named failure in the send line',
+    (tester) async {
+      final data = await open(tester);
+      await panel(tester);
+      await tester.enterText(find.byKey(const Key('chat-input')), '你好呀');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('chat-send')));
+      await tester.pumpAndSettle();
+      expect(data.signal.commands.last.type, 102);
+      expect(find.byKey(const Key('call-composer-error')), findsNothing);
+      // The service filters the content and answers with its reason; the
+      // refusal shows in the send line, never as a fabricated success.
+      data.signal.controller.add({
+        'from': 'backend',
+        'event': 'rejected',
+        'reason': 'sensitiveWord',
+      });
+      await tester.pumpAndSettle();
+      // The send line inside the panel carries the refusal; the call page
+      // behind it shows the same named error through its standing banner.
+      final composer = find.byKey(const Key('call-composer'));
+      expect(
+        find.descendant(
+          of: composer,
+          matching: find.byKey(const Key('call-composer-error')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: composer,
+          matching: find.text('内容里有不允许的词，未被接受，请修改后重试。'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('内容里有不允许的词，未被接受，请修改后重试。'), findsWidgets);
+      // A frame without a reason keeps the generic refusal wording.
+      data.signal.controller.add({'from': 'backend', 'event': 'rejected'});
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: composer, matching: find.text('平台未接受该指令。')),
+        findsOneWidget,
+      );
+      // Sending again works and clears the inline failure.
+      await tester.enterText(find.byKey(const Key('chat-input')), '再说一句');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('chat-send')));
+      await tester.pumpAndSettle();
+      expect(data.signal.commands.last.type, 102);
+      expect(find.byKey(const Key('call-composer-error')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'failed text retains draft; ending closes sheet without popping call page',
     (tester) async {
       final data = await open(tester);

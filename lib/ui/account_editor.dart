@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../domain/hosted_character.dart';
 import '../domain/models.dart';
 import '../presentation/controllers.dart';
+import '../presentation/upload_consent.dart';
 import 'core/design.dart';
 import 'core/widgets.dart';
 import 'voice_picker.dart';
@@ -110,6 +111,42 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     // The JSON encoding is the comparison: toJson carries a nested voice map,
     // and mapEquals judges nested collections by identity, not by content.
     return jsonEncode(current) != jsonEncode(saved);
+  }
+
+  /// Whether going ahead with this save could send the photo itself to the
+  /// service: only a photo the service has never had (`imageId` empty) is
+  /// uploaded; a kept original is never sent twice. A save of a character
+  /// that already has its asset (`avatarId` set) queries or patches, sending
+  /// nothing; a character without a photo uploads nothing. `allowAssetRecreate`
+  /// is for the advanced sheet's own re-creation entry, which runs even when
+  /// an asset exists but has failed.
+  bool _photoMayBeSent({required bool allowAssetRecreate}) {
+    final c = character;
+    if (c == null || c.imagePath.isEmpty || c.imageId.isNotEmpty) return false;
+    return allowAssetRecreate || c.avatarId.isEmpty;
+  }
+
+  /// The upload authorization (SAFE-05): before anything of a photo leaves
+  /// the device, the account confirms owning it or being allowed to use it,
+  /// and lets the service have it to generate a character from. A photo this
+  /// run has already cleared is not asked about again.
+  Future<bool> _ensureUploadConsent({required bool allowAssetRecreate}) async {
+    final c = character;
+    if (c == null) return false;
+    if (!_photoMayBeSent(allowAssetRecreate: allowAssetRecreate)) return true;
+    final path = c.imagePath;
+    if (ref.read(uploadConsentProvider.notifier).covers(path)) return true;
+    if (!mounted) return false;
+    final s = context.s;
+    final granted = await confirm(
+      context,
+      s.uploadConsentTitle,
+      s.uploadConsentBody,
+    );
+    if (granted && mounted) {
+      ref.read(uploadConsentProvider.notifier).grant(path);
+    }
+    return granted;
   }
 
   Future<void> _back() async {
@@ -243,8 +280,30 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                             onPressed: busy
                                 ? null
                                 : () => _work(() async {
+                                    // The authorization (SAFE-05) is asked
+                                    // for the picked photo before it is even
+                                    // imported: canceling clears nothing and
+                                    // starts no upload.
+                                    var cleared = false;
                                     final updated = await controller
-                                        .choosePhoto(draft, editId: _editId);
+                                        .choosePhoto(
+                                          draft,
+                                          editId: _editId,
+                                          authorizeUpload: (picked) async {
+                                            final s = context.s;
+                                            cleared = await confirm(
+                                              context,
+                                              s.uploadConsentTitle,
+                                              s.uploadConsentBody,
+                                            );
+                                            return cleared;
+                                          },
+                                        );
+                                    if (cleared && mounted) {
+                                      ref
+                                          .read(uploadConsentProvider.notifier)
+                                          .grant(updated.imagePath);
+                                    }
                                     if (mounted) {
                                       setState(() {
                                         if (updated.imagePath !=
@@ -362,6 +421,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                     onPressed: busy
                         ? null
                         : () => _work(() async {
+                            // A save that would send the photo asks first
+                            // (SAFE-05); anything else goes straight out.
+                            if (!await _ensureUploadConsent(
+                              allowAssetRecreate: false,
+                            )) {
+                              return;
+                            }
                             final updated = await controller.submitCharacter(
                               draft,
                               editId: _editId,
@@ -480,9 +546,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
               // the original (CHAR-10), and only the user asks for another try.
               if (c.avatarId.isEmpty || c.assetStatus == AssetStatuses.failed)
                 AppButton(
+                  key: const Key('upload-avatar'),
                   onPressed: busy
                       ? null
                       : () => work(() async {
+                          if (!await _ensureUploadConsent(
+                            allowAssetRecreate: true,
+                          )) {
+                            return;
+                          }
                           final v = await controller.upload(
                             draft,
                             editId: _editId,

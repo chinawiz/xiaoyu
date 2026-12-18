@@ -20,6 +20,7 @@ import 'package:xiaoyu/domain/hosted_ports.dart';
 import 'package:xiaoyu/domain/language.dart';
 import 'package:xiaoyu/domain/models.dart' as domain;
 import 'package:xiaoyu/domain/vidu_platform.dart';
+import 'package:xiaoyu/presentation/adult_gate.dart';
 import 'package:xiaoyu/presentation/clock.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 import 'package:xiaoyu/presentation/voice_preview.dart';
@@ -109,6 +110,7 @@ class Fixture {
     this.language,
     this.now,
     this.signedIn = true,
+    this.adultConfirmed = true,
     this.account = signedInAccount,
     this.callEvents,
   });
@@ -129,6 +131,11 @@ class Fixture {
 
   /// The language this device was last set to. `locale` when not given.
   final LanguagePreference? language;
+
+  /// Whether this device has the adult confirmation (SAFE-04) on record. Every
+  /// ordinary run starts on a device that has confirmed long ago; the gate
+  /// tests hand in `false`.
+  final bool adultConfirmed;
   final CallCoordinator? callsOverride;
   final PreviewAudio? previewAudio;
   final ViduPlatform? platform;
@@ -211,6 +218,7 @@ class Fixture {
         storedLanguageProvider.overrideWithValue(
           language ?? LanguagePreference.values.byName(locale),
         ),
+        storedAdultConfirmationProvider.overrideWithValue(adultConfirmed),
         clockProvider.overrideWithValue(now ?? DateTime.now),
         runtime.screenAwakeProvider.overrideWithValue(
           screenAwake ?? (_) async {},

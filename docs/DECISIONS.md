@@ -760,3 +760,20 @@ Character 在既有 config JSON 增加 voiceProvider，旧记录默认为 qwen_o
 - **harness.yaml 必备测试清单随 V1 退役调整**：移除 `vidu_api_test`/`vidu_signaling_test`（行为与其实现一并删除）；`character_preparation_test` 的角色准备断言在 M4 会话移交时已迁入编辑器/草稿测试（`character_draft_test`），原文件删除，必备清单改指现址。依据 AGENTS.md"默认路由调整须记录依据"。
 - **账号页分层修正**：`account_management.dart` 违 ui-boundary（直读 `lib/app/runtime.dart`）——注销的"服务端删除+本机清理"组合改由 presentation 层 `accountDeletionProvider` 暴露，页面不再触 runtime。
 - **结办记录（2026-12-18，用户授权）**：后续批次任务经用户明示授权手写 `completedAt`（同一结构性视觉门，先例第六次）；三个视觉状态照实保留 `unverified`。最终树证据：analyze 0、998 测试、双端构建、Android 真机 + iOS 模拟器冒烟 passed、check 16 关全过。真实 RTC/计费未验收，属 M7。
+
+## 2026-12-18：M6 合规客户端切片（SAFE-02/04/05/06/07）
+
+范围：成年确认门、照片上传授权确认、通话内 rejected 具名、角色卡与通话页 AI 标识。依据 PRD SAFE 表 246-253 行、§6 首次旅程（156 行）、§127 角色详情；服务端 wenyan-server master d49903a 已上线敏感词与配置开关，本任务零契约变更、零 wenyan_api 重新生成。
+
+- **成年确认门（SAFE-04）用覆盖层而非路由**：`AdultGateOverlay` 挂在 `MaterialApp.builder`（`UpdateGateOverlay` 之内、页面之外），条件为"已登录且未确认"。理由：确认态在首帧前读取（`main` 里与语言同一时机读 `storedAdultConfirmation()`，override `storedAdultConfirmationProvider`），路由守卫需要可刷新的 listenable 且要处理加载中闪现；覆盖层与既有 update-gate 同构，登录页不受拦（PRD §6.1 旅程：登录 → 确认 → 选角色）。门页仅一个确认按钮（"我已满 18 周岁"）+ 返回登录（`signOut`）+ 退出应用（`SystemNavigator.pop`），无跳过路径；页面被全屏 scrim + AbsorbPointer 盖住，tap 不穿透。
+- **确认持久化取舍不得跟随账号**：存本机 `settings` 表键 `adultConfirmed`（项目既有 KV 设施，无 shared_preferences 新依赖）。退出登录不清（换账号/重登不重问）；`clearAccountData`（注销 AUTH-10）连带删除该键——注销后同邮箱重新注册是全新账号，须重新确认，测试钉住键的清除。换设备重问一次属预期（键不随服务端走）。
+- **上传授权确认（SAFE-05）拦在导入之前**：`choosePhoto` 增加可选 `authorizeUpload` 回调，在相册选择成功之后、本机导入/存草稿之前询问；取消按"取消选图"同一分支返回（零导入、零 `uploadImage`，测试钉住 fake 的 imageUploads 为空）。保存/重建形象的确认用同一 UI 问询（`_ensureUploadConsent`），触发条件是"这次保存真的会把照片字节发出去"：`imagePath 非空 && imageId 空 &&（avatarId 空 || 高级设置重建条目）`——imageId 已存在时服务端已有原图，重建资产不再上传字节，不重复问。
+- **会话内授权记忆按"本机副本路径"计**：`uploadConsentProvider`（内存 Set，不持久化）以导入后的 imagePath 为键。同一张照片重复提交/重建不再弹；重新从相册选图得到新副本路径，重新询问（取舍：无法按内容哈希判等，路径是项目里照片身份的既有口径）；新一次运行重新询问。
+- **rejected 具名（SAFE-02）**：`CallCoordinator` 读 `rejected` 帧的 `reason`，`sensitiveWord` → snapshot error `'sensitiveWord'`（走既有 error select），其余（含无 reason、`frameNotAllowed`、type 103）保持 `commandRejected` 兜底。通话页发送失败可见：CallComposer 的 `ref.listen` 把通话快照上**新出现的** error 映射进既有发送行内提示（`call-composer-error`），不弹全局；CallScreen 既有 error 横幅同时可见。
+- **sensitiveWord 文案改为语境中性 + 补英文缺口**：原中文"名称、简介或人设里有不允许的词…"只覆盖保存角色语境，通话内展示会误导；改为"内容里有不允许的词，未被接受，请修改后重试。"（同一键两处复用）。**发现并修复潜在缺口：app_en.arb 的 error select 从未包含 `sensitiveWord` 分支**（英文一直落到 other 兜底），本次补齐。
+- **AI 标识（SAFE-06）三处、共享一枚 `AiBadge`**：PortraitTile（角色卡=角色详情，自有+官方角色都出）、通话页状态胶囊（接通中）、连接中页姓名下方（等待阶段）。文案走 arb（zh "AI 虚拟角色"/"本角色由 AI 生成"，en "AI virtual character"/"This character is AI-generated"）。badge 放 Stack 顶层（InkWell 之后），hitTestable 断言不被遮挡；与卡片菜单（右上）不同角。
+- **通话胶囊 badge 用 Flexible + FittedBox(scaleDown)**：320px 窗 + 2 倍文本下胶囊 Row 会溢出 98px（既有 golden 小屏大字矩阵抓到）；badge 交给 Flexible 收缩，正常字号下按自然宽度渲染，不引入新的遮挡面积。
+- **SAFE-07 口径**：深度合成标识由服务端烧进视频帧，客户端约束是"不新增遮挡元素、不裁剪视频"。本次唯一新增的通话页元素（badge）固定在顶部 chrome（测试断言 connected 相位 badge 位于窗口上 40% 带）；既有底部渐变属 design.html 已交付外观，未动；视频渲染仍 `renderModeHidden`，无客户端裁剪。
+- **黄金图经专门命令更新**：`dart run tool/harness.dart golden-update`（run 1797609261934427，步骤 passed），20 张基线更新——恰为含 badge 的六屏组合（home×3、call/connecting/composer/call_food 及其小屏大字变体，双平台）。已人工过目新基线：badge 位置/文案正确、无其他像素变化源。更新后需重跑 check。
+- **测试基建**：`Fixture` 增 `adultConfirmed` 参数（默认 true，模拟已确认设备；门测试传 false）；三个自带 ProviderContainer 的编辑器套件（photo_preparation/character_draft/character_submit）补同键 override。原测试零断言删除：photo_preparation/character_draft 的 upload-photo 点击后新增授权确认交互（确认后原断言不变）；新增测试 16 项（成年门 5、上传授权 4、AI 标识 4、rejected 具名 1、composer 拒绝展示 1、协调器原有断言扩 1）。
+- **M6 结办与支付占位定性（2026-12-19）**：M6 客户端切片经用户预授权序列结办（completedAt 手写，先例延续）；支付接口占位定性为**现有实现即占位**——购买入口由服务端配置开关控制（默认关）、入口点击展示"暂未开放"，不另建必死的订单端点；真实支付本就不在 V2 范围（PRD D-11/77 行）。真机冒烟成为 SAFE-04/05 的设备级证据：新装首启必经成年门（拦主界面、确认放行、键落盘不再拦），照片字节仅在授权确认后离开设备（有界弹窗等待——准备轮询期间 pumpAndSettle 永不静默，照 ASCII 教训沿用）。

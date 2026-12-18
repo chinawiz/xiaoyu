@@ -271,7 +271,16 @@ class CallCoordinator {
         case 'ending':
           _endByService(a, '${event['reason'] ?? 'platform_end'}');
         case 'rejected':
-          _emit(snapshot.copyWith(error: 'commandRejected'));
+          // The service says why a command was refused; a sensitive word is
+          // named as its own reason so the send line can say what happened
+          // (SAFE-02). Anything unnamed keeps the generic refusal.
+          _emit(
+            snapshot.copyWith(
+              error: event['reason'] == 'sensitiveWord'
+                  ? 'sensitiveWord'
+                  : 'commandRejected',
+            ),
+          );
       }
       return;
     }

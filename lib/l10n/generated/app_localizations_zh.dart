@@ -352,7 +352,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'unsupportedMediaType': '服务没有接受这次请求的格式，请更新应用后重试。',
       'refreshRejected': '登录已过期，请重新登录。',
       'tooManyCharacters': '角色数量已达上限。可以删除不再需要的角色后再创建。',
-      'sensitiveWord': '名称、简介或人设里有不允许的词，请修改后重试。',
+      'sensitiveWord': '内容里有不允许的词，未被接受，请修改后重试。',
       'imageTooLarge': '照片太大，服务没有接受。请换一张小一点的照片再试。',
       'platformUnavailable': '形象服务暂时不可用，请稍后重试。',
       'callActive': '有尚未结束的通话，请先在历史记录中核对。',
@@ -890,4 +890,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get purchase => '充值购买';
+
+  @override
+  String get adultGateTitle => '继续之前，请确认你的年龄';
+
+  @override
+  String get adultGateBody => '温言的数字人陪伴服务面向成年人。继续使用前，请确认你已满 18 周岁。';
+
+  @override
+  String get adultGateConfirm => '我已满 18 周岁';
+
+  @override
+  String get adultGateReturn => '返回登录';
+
+  @override
+  String get adultGateExit => '退出应用';
+
+  @override
+  String get uploadConsentTitle => '上传照片前确认授权';
+
+  @override
+  String get uploadConsentBody => '确认这张照片由你本人拥有或已获得使用授权，允许温言上传它，并用于生成你的数字人形象。';
+
+  @override
+  String get aiCharacterLabel => 'AI 虚拟角色';
+
+  @override
+  String get aiCallLabel => '本角色由 AI 生成';
 }

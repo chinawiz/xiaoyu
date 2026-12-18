@@ -6,6 +6,8 @@ import 'package:xiaoyu/app/runtime.dart';
 import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 
+import 'package:xiaoyu/presentation/adult_gate.dart';
+
 import '../support/fixture.dart';
 import '../support/fake_hosted_api.dart';
 
@@ -51,6 +53,8 @@ void main() {
         overrides: [
           runtimeProvider.overrideWithValue(fixture.app),
           screenAwakeProvider.overrideWithValue((_) async {}),
+          // These suites run on a device that confirmed long ago; the gate has its own suite.
+          storedAdultConfirmationProvider.overrideWithValue(true),
           controllerProvider.overrideWithValue(controller),
           officialCatalogProvider.overrideWith(
             (ref) async => const OfficialCharacterCatalog(

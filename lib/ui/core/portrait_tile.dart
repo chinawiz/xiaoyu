@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+import 'controls.dart';
 import 'design.dart';
 
 /// Fits the rounded image itself, keeping its controls and caption on the photo.
@@ -161,6 +163,17 @@ class _PortraitTileState extends State<PortraitTile> {
                       excludeFromSemantics: true,
                       onTap: widget.onTap,
                     ),
+                  ),
+                ),
+                // The role is an AI companion, said on the tile itself
+                // (SAFE-06). It rides above the tap surface, top left, away
+                // from the picture's lower region and the tile menu.
+                Positioned(
+                  left: 12,
+                  top: 12,
+                  child: AiBadge(
+                    key: const Key('ai-badge'),
+                    label: AppLocalizations.of(context).aiCharacterLabel,
                   ),
                 ),
                 if (widget.menu case final menu?)

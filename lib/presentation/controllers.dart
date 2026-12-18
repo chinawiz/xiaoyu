@@ -333,11 +333,14 @@ class ScreenController {
   Future<HostedCharacter> choosePhoto(
     HostedCharacter c, {
     String? editId,
+    Future<bool> Function(XFile picked)? authorizeUpload,
   }) async {
     final file = await _pickPhoto();
-    if (file == null) {
-      // A canceled picker returns what is saved now, so an asset that arrived
-      // in the background is not clobbered by the form's older copy.
+    // A canceled picker — or a photo the account did not clear for upload
+    // (SAFE-05) — ends here: nothing is imported, saved or sent, and what is
+    // saved now stands, so an asset that arrived in the background is not
+    // clobbered by the form's older copy.
+    if (file == null || !(await authorizeUpload?.call(file) ?? true)) {
       final current = await character(c.id, editId: editId);
       return current == null || current.imagePath != c.imagePath
           ? c

@@ -377,6 +377,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'unsupportedMediaType': 'The service did not accept this request\'s format. Update the app and try again.',
       'refreshRejected': 'Your sign-in has expired. Please sign in again.',
       'tooManyCharacters': 'The character limit is reached. Delete a character you no longer need, then create one.',
+      'sensitiveWord': 'The content contains a word that isn\'t allowed and was not accepted. Please edit it and try again.',
       'imageTooLarge':
           'The photo is too large for the service. Try a smaller one.',
       'platformUnavailable': 'The avatar service is temporarily unavailable. Please try again later.',
@@ -936,4 +937,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get purchase => 'Top up';
+
+  @override
+  String get adultGateTitle => 'Confirm your age to continue';
+
+  @override
+  String get adultGateBody =>
+      'Wenyan\'s digital companion service is for adults. Before you continue, please confirm that you are 18 years of age or older.';
+
+  @override
+  String get adultGateConfirm => 'I am 18 or older';
+
+  @override
+  String get adultGateReturn => 'Back to sign-in';
+
+  @override
+  String get adultGateExit => 'Exit the app';
+
+  @override
+  String get uploadConsentTitle => 'Confirm upload permission';
+
+  @override
+  String get uploadConsentBody =>
+      'Confirm that you own this photo or have permission to use it, and allow Wenyan to upload it and generate your digital character from it.';
+
+  @override
+  String get aiCharacterLabel => 'AI virtual character';
+
+  @override
+  String get aiCallLabel => 'This character is AI-generated';
 }

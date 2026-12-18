@@ -9,6 +9,8 @@ import 'package:xiaoyu/app/runtime.dart';
 import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 
+import 'package:xiaoyu/presentation/adult_gate.dart';
+
 import '../support/fixture.dart';
 
 class _PhotoController extends ScreenController {
@@ -69,6 +71,8 @@ void main() {
           overrides: [
             runtimeProvider.overrideWithValue(fixture.app),
             screenAwakeProvider.overrideWithValue((_) async {}),
+            // These suites run on a device that confirmed long ago; the gate has its own suite.
+            storedAdultConfirmationProvider.overrideWithValue(true),
             controllerProvider.overrideWithValue(controller),
             officialCatalogProvider.overrideWith(
               (ref) async => const OfficialCharacterCatalog(
@@ -90,7 +94,14 @@ void main() {
         await tester.pumpAndSettle();
         unawaited(container.read(routerProvider).push('/edit/new'));
         await _flush(tester);
+        // Picking the photo asks for the upload authorization first (SAFE-05).
         await tester.tap(find.byKey(const Key('upload-photo')));
+        // Plain pumps: the busy state can keep a spinner scheduling frames,
+        // so there is no settle to wait for while the panel stands.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(find.byKey(const Key('confirmation')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('confirm-accept')));
         await _flush(tester);
         expect(controller.images, hasLength(1));
         expect(controller.images.single.name, isEmpty);
@@ -113,6 +124,10 @@ void main() {
             scrollable: find.byType(Scrollable).first,
           );
           await tester.tap(find.byKey(const Key('upload-photo')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 700));
+          expect(find.byKey(const Key('confirmation')), findsOneWidget);
+          await tester.tap(find.byKey(const Key('confirm-accept')));
           await _flush(tester);
           expect(controller.images, hasLength(2));
           selected = controller.images.last;

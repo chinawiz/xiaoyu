@@ -132,6 +132,12 @@ class AppRuntime {
   Future<LanguagePreference> storedLanguage() async =>
       LanguagePreference.fromStored(await local.setting('language'));
 
+  /// Whether this device has the adult confirmation (SAFE-04) on record. Read
+  /// before the first frame, so the gate is on the first page if it is needed
+  /// at all, and never lands a moment later.
+  Future<bool> storedAdultConfirmation() async =>
+      await local.setting('adultConfirmed') == '1';
+
   /// Brings the local call rows level with the service at startup: every row
   /// the last run left unresolved is reconciled against the call it names, and
   /// a creation whose answer was lost is bound to the open call the account's

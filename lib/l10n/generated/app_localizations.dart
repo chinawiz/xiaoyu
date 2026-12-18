@@ -568,7 +568,7 @@ abstract class AppLocalizations {
   /// No description provided for @error.
   ///
   /// In en, this message translates to:
-  /// **'{code, select, missingKey{This feature is not available in this version yet.} unauthorized{Your sign-in is no longer valid. Please sign in again.} forbidden{This account cannot access the resource.} channelUnavailable{Agora is unavailable. Confirm channel access with Vidu.} insufficientCredit{Insufficient Vidu credits.} characterIncomplete{Complete the name, persona, ready avatar and compatible voice.} wrongCredential{This companion belongs to another credential profile. Restore its original profile.} microphoneDenied{Microphone permission is required. Allow it in system settings.} pendingCall{An earlier call has not been confirmed ended. Check History first.} prepareTimeout{Preparation timed out. Ending and checking status.} connectionLost{Connection lost. Ending and checking status.} notConnected{Connect a live call first.} actionCooldown{Wait two seconds before sending another action.} imageInvalid{Choose a supported image smaller than 20 MB.} inputInvalid{Check the input and its length.} voicePending{A voice update is awaiting confirmation.} voiceUnknown{Voice update outcome unknown. Change it in the next call.} voiceChangeFailed{Voice update failed. The accepted voice is unchanged.} commandRejected{The platform rejected the command.} notFound{Resource missing or temporarily unavailable.} protocol{The platform response is incompatible. Keep the pending record.} characterFieldsIncomplete{Enter a name and persona, choose a voice, and check the text length limits.} avatarUploadFailed{Photo upload failed. The original is saved. Submit again or recreate it in Advanced settings.} avatarImageChanged{The photo or account changed. Submit the current photo again.} avatarUploadUnknown{Photo upload outcome unknown. Recreate it later in Advanced settings.} avatarProcessing{Your cloud avatar is processing. Details are saved. Its status updates automatically; you can return Home.} avatarFailed{Cloud avatar processing failed. Recreate it in Advanced settings or choose another photo.}voiceInvalid{Voice and voice model do not match. Please choose again.}voiceChangeUnsupported{Doubao does not support changing voices during a call. Edit the character for the next call.}textChatUnsupported{This voice model does not support text chat. Speak directly or use quick actions.} emailInvalid{That does not look like an email address. Please check it.}codeRejected{That code is wrong or has expired. Please ask for a new one.}network{The service cannot be reached. Check your connection and try again.}serviceNotConfigured{This build has no service address, so signing in is not possible yet.}internal{Something went wrong at the service. Please try again later.}invalidRequest{The service did not accept this request. Update the app and try again.}unsupportedMediaType{The service did not accept this request\'s format. Update the app and try again.}refreshRejected{Your sign-in has expired. Please sign in again.}tooManyCharacters{The character limit is reached. Delete a character you no longer need, then create one.}imageTooLarge{The photo is too large for the service. Try a smaller one.}platformUnavailable{The avatar service is temporarily unavailable. Please try again later.}callActive{An earlier call has not ended yet. Check History first.}platformBusy{Too many calls are live right now. Please try again shortly.}insufficientQuota{At least one minute of calling credit is needed. Please top up.}characterNotReady{The companion\'s avatar is still processing. Try again shortly.}callEnded{The call has already ended and cannot be rejoined.}frameNotAllowed{This command cannot be sent. Update the app and try again.}other{The operation did not complete. Check the network or try later.}}'**
+  /// **'{code, select, missingKey{This feature is not available in this version yet.} unauthorized{Your sign-in is no longer valid. Please sign in again.} forbidden{This account cannot access the resource.} channelUnavailable{Agora is unavailable. Confirm channel access with Vidu.} insufficientCredit{Insufficient Vidu credits.} characterIncomplete{Complete the name, persona, ready avatar and compatible voice.} wrongCredential{This companion belongs to another credential profile. Restore its original profile.} microphoneDenied{Microphone permission is required. Allow it in system settings.} pendingCall{An earlier call has not been confirmed ended. Check History first.} prepareTimeout{Preparation timed out. Ending and checking status.} connectionLost{Connection lost. Ending and checking status.} notConnected{Connect a live call first.} actionCooldown{Wait two seconds before sending another action.} imageInvalid{Choose a supported image smaller than 20 MB.} inputInvalid{Check the input and its length.} voicePending{A voice update is awaiting confirmation.} voiceUnknown{Voice update outcome unknown. Change it in the next call.} voiceChangeFailed{Voice update failed. The accepted voice is unchanged.} commandRejected{The platform rejected the command.} notFound{Resource missing or temporarily unavailable.} protocol{The platform response is incompatible. Keep the pending record.} characterFieldsIncomplete{Enter a name and persona, choose a voice, and check the text length limits.} avatarUploadFailed{Photo upload failed. The original is saved. Submit again or recreate it in Advanced settings.} avatarImageChanged{The photo or account changed. Submit the current photo again.} avatarUploadUnknown{Photo upload outcome unknown. Recreate it later in Advanced settings.} avatarProcessing{Your cloud avatar is processing. Details are saved. Its status updates automatically; you can return Home.} avatarFailed{Cloud avatar processing failed. Recreate it in Advanced settings or choose another photo.}voiceInvalid{Voice and voice model do not match. Please choose again.}voiceChangeUnsupported{Doubao does not support changing voices during a call. Edit the character for the next call.}textChatUnsupported{This voice model does not support text chat. Speak directly or use quick actions.} emailInvalid{That does not look like an email address. Please check it.}codeRejected{That code is wrong or has expired. Please ask for a new one.}network{The service cannot be reached. Check your connection and try again.}serviceNotConfigured{This build has no service address, so signing in is not possible yet.}internal{Something went wrong at the service. Please try again later.}invalidRequest{The service did not accept this request. Update the app and try again.}unsupportedMediaType{The service did not accept this request\'s format. Update the app and try again.}refreshRejected{Your sign-in has expired. Please sign in again.}tooManyCharacters{The character limit is reached. Delete a character you no longer need, then create one.}sensitiveWord{The content contains a word that isn\'t allowed and was not accepted. Please edit it and try again.}imageTooLarge{The photo is too large for the service. Try a smaller one.}platformUnavailable{The avatar service is temporarily unavailable. Please try again later.}callActive{An earlier call has not ended yet. Check History first.}platformBusy{Too many calls are live right now. Please try again shortly.}insufficientQuota{At least one minute of calling credit is needed. Please top up.}characterNotReady{The companion\'s avatar is still processing. Try again shortly.}callEnded{The call has already ended and cannot be rejoined.}frameNotAllowed{This command cannot be sent. Update the app and try again.}other{The operation did not complete. Check the network or try later.}}'**
   String error(String code);
 
   /// No description provided for @confirm.
@@ -1080,6 +1080,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Top up'**
   String get purchase;
+
+  /// No description provided for @adultGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your age to continue'**
+  String get adultGateTitle;
+
+  /// No description provided for @adultGateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wenyan\'s digital companion service is for adults. Before you continue, please confirm that you are 18 years of age or older.'**
+  String get adultGateBody;
+
+  /// No description provided for @adultGateConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I am 18 or older'**
+  String get adultGateConfirm;
+
+  /// No description provided for @adultGateReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to sign-in'**
+  String get adultGateReturn;
+
+  /// No description provided for @adultGateExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit the app'**
+  String get adultGateExit;
+
+  /// No description provided for @uploadConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm upload permission'**
+  String get uploadConsentTitle;
+
+  /// No description provided for @uploadConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm that you own this photo or have permission to use it, and allow Wenyan to upload it and generate your digital character from it.'**
+  String get uploadConsentBody;
+
+  /// No description provided for @aiCharacterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'AI virtual character'**
+  String get aiCharacterLabel;
+
+  /// No description provided for @aiCallLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'This character is AI-generated'**
+  String get aiCallLabel;
 }
 
 class _AppLocalizationsDelegate

@@ -11,6 +11,7 @@ import '../presentation/account_providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../presentation/avatar_status_sync.dart';
 import '../ui/screens.dart';
+import '../ui/adult_gate.dart';
 import '../ui/update_gate.dart';
 import '../ui/account_management.dart';
 import '../ui/usage.dart';
@@ -226,8 +227,10 @@ class _XiaoyuAppState extends ConsumerState<XiaoyuApp>
       builder: (context, child) => TooltipVisibility(
         visible: false,
         // Whatever the version gate demands of this build stands over the
-        // pages; when it demands nothing this is only the tooltip wrap.
-        child: UpdateGateOverlay(child: child),
+        // pages; beneath it the adult confirmation holds the pages until the
+        // account has confirmed (SAFE-04); when neither demands anything these
+        // are only the tooltip wraps.
+        child: UpdateGateOverlay(child: AdultGateOverlay(child: child)),
       ),
     );
   }
