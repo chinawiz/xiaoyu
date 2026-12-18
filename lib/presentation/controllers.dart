@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +6,9 @@ import 'package:uuid/uuid.dart';
 
 import '../app/runtime.dart' as runtime;
 import '../application/call_coordinator.dart';
+import '../data/call_history_repository.dart';
 import '../data/hosted_character_repository.dart';
+import '../domain/hosted_call.dart';
 import '../domain/hosted_character.dart';
 import '../domain/models.dart';
 import '../domain/official_character.dart';
@@ -23,17 +24,43 @@ class CallRecord {
     required this.phase,
     required this.createdAt,
     required this.endConfirmed,
-    required this.credentialId,
+    required this.ownerId,
+    this.serverCallId,
+    this.serverStatus,
+    this.endReason,
+    this.viduEndReason,
     this.liveId,
     this.billedSeconds,
+    this.deductedSeconds,
+    this.uncoveredSeconds,
     this.creditsCost,
+    this.deadlineAt,
   });
-  final String id, phase, credentialId;
+
+  /// The local row id. For a hosted call seen in the server history this is
+  /// the service's call id; for a call this device ran it is the attempt's
+  /// own id and [serverCallId] names the call.
+  final String id, phase, ownerId;
   final Character character;
   final DateTime createdAt;
   final bool endConfirmed;
-  final String? liveId, creditsCost;
-  final int? billedSeconds;
+
+  /// The service's id for the call and its status word at last sync.
+  final String? serverCallId, serverStatus;
+
+  /// Why the call ended, as the service named it (PRD §9 END-01..10), and the
+  /// platform's own words for a platform end (END-07).
+  final String? endReason, viduEndReason;
+
+  /// A pre-hosted row's platform id; hosted rows leave it empty.
+  final String? liveId;
+
+  /// The settlement: the platform's count, what the account paid, and what
+  /// the operator covered (QUOTA-05/06). `creditsCost` is a pre-hosted row's
+  /// Vidu cost.
+  final int? billedSeconds, deductedSeconds, uncoveredSeconds;
+  final String? creditsCost;
+  final DateTime? deadlineAt;
 }
 
 class ChatMessage {
@@ -55,31 +82,6 @@ final avatarPreparationProvider = StreamProvider.autoDispose
           .read(controllerProvider)
           .preparePhoto(selection.$1, () => active, editId: selection.$2);
     }, retry: (_, _) => null);
-final historyProvider = StreamProvider(
-  (ref) => ref
-      .watch(runtime.runtimeProvider)
-      .local
-      .watchCalls()
-      .map(
-        (rows) => rows
-            .map(
-              (r) => CallRecord(
-                id: r.id,
-                character: Character.fromJson(
-                  jsonObject(jsonDecode(r.characterSnapshot)),
-                ),
-                phase: r.phase,
-                createdAt: r.createdAt,
-                endConfirmed: r.endConfirmed,
-                credentialId: r.credentialId,
-                liveId: r.liveId,
-                billedSeconds: r.billedSeconds,
-                creditsCost: r.creditsCost,
-              ),
-            )
-            .toList(),
-      ),
-);
 final messagesProvider = StreamProvider.family(
   (ref, String id) => ref
       .watch(runtime.runtimeProvider)
@@ -91,6 +93,106 @@ final messagesProvider = StreamProvider.family(
             .toList(),
       ),
 );
+
+/// How many calls one history page asks of the service (its own default).
+const _historyPageSize = 20;
+
+/// What the history page shows: the records loaded so far and whether an
+/// older page exists to ask for.
+class HistoryView {
+  const HistoryView({required this.records, required this.canLoadOlder});
+  final List<CallRecord> records;
+  final bool canLoadOlder;
+}
+
+/// The account's call history, one page of the service's answer at a time
+/// (GET /v1/calls), the offline cache behind it. It follows the acting account
+/// the way the characters do: a login change re-reads the first page.
+final historyControllerProvider =
+    AsyncNotifierProvider<HistoryController, HistoryView>(
+      HistoryController.new,
+    );
+
+class HistoryController extends AsyncNotifier<HistoryView> {
+  String? _cursor;
+  bool _exhausted = false;
+
+  @override
+  Future<HistoryView> build() async {
+    // A login change is a different account with a different history.
+    ref.watch(runtime.hostedAccountIdProvider);
+    _cursor = null;
+    _exhausted = false;
+    final page = await ref
+        .watch(runtime.runtimeProvider)
+        .history
+        .page(limit: _historyPageSize);
+    _cursor = page.nextCursor;
+    _exhausted = page.nextCursor == null;
+    return HistoryView(
+      records: [for (final entry in page.entries) _recordOf(entry)],
+      canLoadOlder: page.nextCursor != null,
+    );
+  }
+
+  /// Fetches the next, older page and appends it. A page that cannot be
+  /// reached leaves the list as it is; trying again asks again.
+  Future<void> loadOlder() async {
+    if (_exhausted || _cursor == null) return;
+    final cursor = _cursor;
+    _cursor = null;
+    final current =
+        state.value ?? const HistoryView(records: [], canLoadOlder: false);
+    try {
+      final page = await ref
+          .read(runtime.runtimeProvider)
+          .history
+          .page(before: cursor, limit: _historyPageSize);
+      _cursor = page.nextCursor;
+      _exhausted = page.nextCursor == null;
+      state = AsyncData(
+        HistoryView(
+          records: [
+            ...current.records,
+            for (final entry in page.entries) _recordOf(entry),
+          ],
+          canLoadOlder: page.nextCursor != null,
+        ),
+      );
+    } on Object {
+      // The cursor stays where it was: the next try asks for the same page.
+      _cursor = cursor;
+      rethrow;
+    }
+  }
+
+  /// Re-reads the first page: after a settlement lands, a reconcile, or a
+  /// local deletion.
+  Future<void> refresh() async {
+    ref.invalidateSelf();
+  }
+
+  CallRecord _recordOf(CallHistoryEntry entry) => CallRecord(
+    id: entry.call.callId,
+    character: entry.character,
+    phase: entry.call.open
+        ? 'pending'
+        : entry.call.status == CallStatuses.failed
+        ? 'failed'
+        : 'ended',
+    createdAt: entry.call.createdAt,
+    endConfirmed: !entry.call.open,
+    ownerId: '',
+    serverCallId: entry.call.callId,
+    serverStatus: entry.call.status,
+    endReason: entry.call.endReason,
+    viduEndReason: entry.call.viduEndReason,
+    billedSeconds: entry.call.billedSeconds,
+    deductedSeconds: entry.call.deductedSeconds,
+    uncoveredSeconds: entry.call.uncoveredSeconds,
+    deadlineAt: entry.call.deadlineAt,
+  );
+}
 
 /// Presentation commands are the only entry to business operations from pages.
 /// Characters live on the hosted service (CHAR-05): saves go to it through the
@@ -110,13 +212,8 @@ class ScreenController {
       : _edits[editId] ?? (throw const AppFailure('avatarImageChanged'));
   CallCoordinator get calls => _runtime.calls;
 
-  /// Whether a call could reach the platform with a key of the user's own.
-  /// Nothing in this version enters a key, so for everybody it is false until
-  /// calls move to the service; character data needs no key, only a login.
-  bool get hasCredential => _runtime.credentials.current != null;
-
-  /// Whether the pages act for a hosted login. Photos are prepared and
-  /// characters saved only for whoever is signed in.
+  /// Whether the pages act for a hosted login. Photos are prepared, characters
+  /// saved and calls started only for whoever is signed in.
   bool get signedIn => _runtime.account.state.signedIn;
   String get profileId => _runtime.profileId;
   ViduPlatform get platform => _runtime.platform;
@@ -250,23 +347,24 @@ class ScreenController {
     }
   }
 
-  /// Starts the call for a ready character. No call can start yet: calls still
-  /// speak to the platform with a key of the user's own, and nothing in this
-  /// version enters one (the getter [hasCredential] is false for everybody).
-  /// M4 moves calls to the service, which is where this command gains its real
-  /// body over the hosted character.
+  /// Starts the call for a ready character on the hosted service (M4). The
+  /// device checks what it can before asking for a billable creation; the
+  /// service re-checks everything and answers by name if it refuses.
   Future<void> start(HostedCharacter c) async {
-    throw const AppFailure('missingKey');
+    final accountId = _runtime.account.accountId;
+    if (accountId == null) throw const AppFailure('unauthorized');
+    final character = c.toCharacter(ownerId: accountId);
+    validateCharacterDetails(character, platform: _runtime.platform);
+    if (!character.ready) throw const AppFailure('characterIncomplete');
+    await _runtime.calls.start(character, accountId);
   }
 
+  /// Reads one call's state back from the service and records what it says.
+  /// Only a hosted call has someone to ask; a pre-hosted row's Vidu key is
+  /// never read (PRD D-05), so its record stands as it was written.
   Future<void> reconcile(CallRecord record) async {
-    // Only with the key the app holds; one kept by an older version is never read.
-    final credential = _runtime.credentials.current;
-    if (credential == null || credential.id != record.credentialId) {
-      throw const AppFailure('missingKey');
-    }
-    if (record.liveId != null) {
-      await calls.reconcile(record.id, record.liveId!, credential);
-    }
+    final serverCallId = record.serverCallId;
+    if (serverCallId == null) throw const AppFailure('notFound');
+    await _runtime.calls.reconcile(record.id, serverCallId);
   }
 }

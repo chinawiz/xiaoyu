@@ -26,6 +26,11 @@ enum ErrorErrorModel
   tooManyCharacters(r'tooManyCharacters'),
   imageTooLarge(r'imageTooLarge'),
   platformUnavailable(r'platformUnavailable'),
+  characterNotReady(r'characterNotReady'),
+  insufficientQuota(r'insufficientQuota'),
+  callActive(r'callActive'),
+  platformBusy(r'platformBusy'),
+  callEnded(r'callEnded'),
   internal(r'internal'),
   unknown(r'unknown');
 

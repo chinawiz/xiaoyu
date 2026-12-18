@@ -8,15 +8,16 @@ import '../application/account_session.dart';
 import '../application/call_coordinator.dart';
 import '../application/update_gate.dart';
 import '../application/voice_catalog.dart';
+import '../data/call_history_repository.dart';
 import '../data/character_repository.dart';
 import '../data/hosted_character_repository.dart';
 import '../data/local/call_store.dart';
 import '../data/local/hosted_character_cache.dart';
 import '../data/local/repositories.dart';
 import '../data/services/vidu_api.dart';
-import '../data/services/vidu_signaling.dart';
 import '../data/services/agora_rtc.dart';
 import '../data/services/hosted_api.dart';
+import '../data/services/hosted_call_gateway.dart';
 import '../data/services/app_version.dart';
 import '../data/services/official_catalog.dart';
 import '../data/services/microphone_permission.dart';
@@ -34,6 +35,7 @@ class AppRuntime {
     this.api,
     this.profileId, {
     CallCoordinator? callsOverride,
+    CallHistoryRepository? historyOverride,
     ViduPlatform? platform,
     HostedApi? hosted,
     FlutterSecureStorage? sessionStorage,
@@ -41,17 +43,6 @@ class AppRuntime {
     Future<String> Function()? currentVersion,
   }) : platform = platform ?? buildPlatform {
     characters = CharacterRepository(local, credentials, api);
-    calls =
-        callsOverride ??
-        CallCoordinator(
-          api: api,
-          store: DriftCallStore(local),
-          signalFactory: (credential, liveId) =>
-              ViduSignaling(credential, liveId, platform: this.platform),
-          rtcFactory: AgoraRtcSession.new,
-          microphonePermission: MicrophonePermission.request,
-          platform: this.platform,
-        );
     loginStore = SecureLoginStore(
       sessionStorage ?? const FlutterSecureStorage(),
     );
@@ -61,6 +52,30 @@ class AppRuntime {
       store: loginStore,
       now: now ?? DateTime.now,
     );
+    // The hosted call chain: every method carries its own token through the
+    // session, and the control channel joins by the service's call id.
+    gateway = HostedCallGateway(
+      api: this.hosted,
+      session: account,
+      baseUrl: this.hosted.baseUrl,
+    );
+    calls =
+        callsOverride ??
+        CallCoordinator(
+          gateway: gateway,
+          store: DriftCallStore(local),
+          rtcFactory: AgoraRtcSession.new,
+          microphonePermission: MicrophonePermission.request,
+          platform: this.platform,
+        );
+    history =
+        historyOverride ??
+        CallHistoryRepository(
+          gateway: gateway,
+          db: local.db,
+          cache: HostedCharacterCache(local.db),
+          accountId: () => account.accountId,
+        );
     hostedCharacters = HostedCharacterRepository(
       api: this.hosted,
       session: account,
@@ -81,6 +96,10 @@ class AppRuntime {
   late final HostedApi hosted;
   late final AccountSession account;
 
+  /// The hosted call chain and the account's history over it.
+  late final HostedCallGateway gateway;
+  late final CallHistoryRepository history;
+
   /// What this build's version may do, against the config the service sends.
   late final UpdateGate update;
   final String profileId;
@@ -88,8 +107,8 @@ class AppRuntime {
 
   /// The characters of the login (CHAR-05): the service is the authority and
   /// the local cache keeps what it confirmed. This is what the pages read and
-  /// write; the V1 [CharacterRepository] below remains only for the call path
-  /// that has not moved to the service yet.
+  /// write; the V1 [CharacterRepository] below remains only for rows an older
+  /// version wrote.
   late final HostedCharacterRepository hostedCharacters;
   late final CharacterRepository characters;
   late final CallCoordinator calls;
@@ -124,21 +143,41 @@ class AppRuntime {
   Future<LanguagePreference> storedLanguage() async =>
       LanguagePreference.fromStored(await local.setting('language'));
 
+  /// Brings the local call rows level with the service at startup: every row
+  /// the last run left unresolved is reconciled against the call it names, and
+  /// a creation whose answer was lost is bound to the open call the account's
+  /// history shows (GET /v1/calls) before it is reconciled. Rows a pre-hosted
+  /// version wrote keep their Vidu ids and stay as recorded — the service holds
+  /// the key now, and nothing here sends one.
   Future<void> reconcileKnownCalls() async {
+    final store = DriftCallStore(local);
     final rows = await local.db.select(local.db.calls).get();
     for (final row in rows.where(
       (r) => !r.endConfirmed && r.phase != 'failed',
     )) {
-      if (row.liveId == null) {
-        await DriftCallStore(local).update(row.id, {'phase': 'pending'});
-        continue;
-      }
-      // Only with the key the app holds, which in this version is none: one kept by
-      // an older version is never read, and its calls stay as recorded.
-      final credential = credentials.current;
-      if (credential == null || credential.id != row.credentialId) continue;
       try {
-        await calls.reconcile(row.id, row.liveId!, credential);
+        var serverCallId = row.serverCallId;
+        if (serverCallId == null && row.liveId != null) {
+          // A Vidu-era row: its live id names a platform session no hosted
+          // call can answer for, and the key it needs is never read. Leave it
+          // exactly as recorded.
+          continue;
+        }
+        if (serverCallId == null) {
+          // A lost creation: the account's history is the one place that knows
+          // whether a call went out. Matching is by character, the only field
+          // both sides recorded.
+          serverCallId = await calls.findOpenCall(row.characterId);
+          if (serverCallId == null) {
+            // Nothing open on the service: either the answer was a refusal or
+            // the call already ended. It reads as pending until the history
+            // page meets its settled record.
+            await store.update(row.id, {'phase': 'pending'});
+            continue;
+          }
+          await store.update(row.id, {'serverCallId': serverCallId});
+        }
+        await calls.reconcile(row.id, serverCallId);
       } on Object {
         /* Kept pending. */
       }
@@ -170,9 +209,6 @@ final charactersProvider = StreamProvider<List<HostedCharacter>>((ref) {
   ref.watch(hostedAccountIdProvider);
   return ref.watch(runtimeProvider).hostedCharacters.watch();
 });
-final historyProvider = StreamProvider(
-  (ref) => ref.watch(runtimeProvider).local.watchCalls(),
-);
 final officialCatalogProvider = FutureProvider((ref) {
   final catalog = OfficialCatalog(
     platform: ref.watch(runtimeProvider).platform,

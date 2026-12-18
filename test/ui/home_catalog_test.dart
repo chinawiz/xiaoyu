@@ -231,20 +231,25 @@ void main() {
     );
   }
 
-  testWidgets('without a way to call, home chat says so and stays put', (
-    tester,
-  ) async {
-    final fixture = Fixture();
-    await fixture.open();
-    addTearDown(fixture.close);
-    await fixture.pump(tester);
+  testWidgets(
+    'a signed-in ready companion asks about the cost before calling',
+    (tester) async {
+      final fixture = Fixture();
+      await fixture.open();
+      addTearDown(fixture.close);
+      await fixture.pump(tester);
 
-    await tester.tap(find.byKey(Key('character-image-${companion.id}')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('character-image-${companion.id}')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('此功能当前版本还不能用。'), findsOneWidget);
-    expect(fixture.container.read(routerProvider).state.uri.path, '/');
-    expect(fixture.app.calls.snapshot.active, isFalse);
-    await tester.pumpWidget(const SizedBox());
-  });
+      // The cost notice comes first; declining it leaves home unchanged and no
+      // call on the wire.
+      expect(find.textContaining('通话'), findsWidgets);
+      await tester.tap(find.text('取消').hitTestable());
+      await tester.pumpAndSettle();
+      expect(fixture.container.read(routerProvider).state.uri.path, '/');
+      expect(fixture.app.calls.snapshot.active, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

@@ -292,6 +292,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String usageSeconds(int seconds) {
+    return 'Billed $seconds seconds';
+  }
+
+  @override
+  String get loadOlder => 'Load earlier calls';
+
+  @override
+  String endReasonName(String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'user_end': 'You ended the call',
+      'quota_exhausted': 'Your calling credit ran out',
+      'max_duration': 'The call reached its time limit',
+      'client_not_joined': 'The call was never joined',
+      'client_lost': 'The connection dropped for too long',
+      'connection_interrupted': 'The connection was interrupted',
+      'platform_end': 'The call was ended remotely',
+      'banned': 'This account can no longer make calls',
+      'server_restart': 'The service restarted during the call',
+      'platform_unavailable': 'The companion service was unavailable',
+      'rtc_failure': 'Media connection failed',
+      'prepare_timeout': 'Connecting took too long',
+      'connection_lost': 'The connection was lost',
+      'app_background': 'Ended when the app went to the background',
+      'app_exit': 'Ended when the app closed',
+      'other': 'Ended',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String error(String code) {
     String _temp0 = intl.Intl.selectLogic(code, {
       'missingKey': 'This feature is not available in this version yet.',
@@ -349,6 +380,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'imageTooLarge':
           'The photo is too large for the service. Try a smaller one.',
       'platformUnavailable': 'The avatar service is temporarily unavailable. Please try again later.',
+      'callActive': 'An earlier call has not ended yet. Check History first.',
+      'platformBusy':
+          'Too many calls are live right now. Please try again shortly.',
+      'insufficientQuota':
+          'At least one minute of calling credit is needed. Please top up.',
+      'characterNotReady':
+          'The companion\'s avatar is still processing. Try again shortly.',
+      'callEnded': 'The call has already ended and cannot be rejoined.',
+      'frameNotAllowed':
+          'This command cannot be sent. Update the app and try again.',
       'other':
           'The operation did not complete. Check the network or try later.',
     });

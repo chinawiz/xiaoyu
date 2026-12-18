@@ -731,6 +731,83 @@ class $CallsTable extends Calls with TableInfo<$CallsTable, Call> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _idempotencyKeyMeta = const VerificationMeta(
+    'idempotencyKey',
+  );
+  @override
+  late final GeneratedColumn<String> idempotencyKey = GeneratedColumn<String>(
+    'idempotency_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _serverCallIdMeta = const VerificationMeta(
+    'serverCallId',
+  );
+  @override
+  late final GeneratedColumn<String> serverCallId = GeneratedColumn<String>(
+    'server_call_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _serverStatusMeta = const VerificationMeta(
+    'serverStatus',
+  );
+  @override
+  late final GeneratedColumn<String> serverStatus = GeneratedColumn<String>(
+    'server_status',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _viduEndReasonMeta = const VerificationMeta(
+    'viduEndReason',
+  );
+  @override
+  late final GeneratedColumn<String> viduEndReason = GeneratedColumn<String>(
+    'vidu_end_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deductedSecondsMeta = const VerificationMeta(
+    'deductedSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> deductedSeconds = GeneratedColumn<int>(
+    'deducted_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _uncoveredSecondsMeta = const VerificationMeta(
+    'uncoveredSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> uncoveredSeconds = GeneratedColumn<int>(
+    'uncovered_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deadlineAtMeta = const VerificationMeta(
+    'deadlineAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deadlineAt = GeneratedColumn<DateTime>(
+    'deadline_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -747,6 +824,13 @@ class $CallsTable extends Calls with TableInfo<$CallsTable, Call> {
     localReleasedAt,
     billedSeconds,
     creditsCost,
+    idempotencyKey,
+    serverCallId,
+    serverStatus,
+    viduEndReason,
+    deductedSeconds,
+    uncoveredSeconds,
+    deadlineAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -877,6 +961,66 @@ class $CallsTable extends Calls with TableInfo<$CallsTable, Call> {
         ),
       );
     }
+    if (data.containsKey('idempotency_key')) {
+      context.handle(
+        _idempotencyKeyMeta,
+        idempotencyKey.isAcceptableOrUnknown(
+          data['idempotency_key']!,
+          _idempotencyKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('server_call_id')) {
+      context.handle(
+        _serverCallIdMeta,
+        serverCallId.isAcceptableOrUnknown(
+          data['server_call_id']!,
+          _serverCallIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('server_status')) {
+      context.handle(
+        _serverStatusMeta,
+        serverStatus.isAcceptableOrUnknown(
+          data['server_status']!,
+          _serverStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('vidu_end_reason')) {
+      context.handle(
+        _viduEndReasonMeta,
+        viduEndReason.isAcceptableOrUnknown(
+          data['vidu_end_reason']!,
+          _viduEndReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deducted_seconds')) {
+      context.handle(
+        _deductedSecondsMeta,
+        deductedSeconds.isAcceptableOrUnknown(
+          data['deducted_seconds']!,
+          _deductedSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('uncovered_seconds')) {
+      context.handle(
+        _uncoveredSecondsMeta,
+        uncoveredSeconds.isAcceptableOrUnknown(
+          data['uncovered_seconds']!,
+          _uncoveredSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deadline_at')) {
+      context.handle(
+        _deadlineAtMeta,
+        deadlineAt.isAcceptableOrUnknown(data['deadline_at']!, _deadlineAtMeta),
+      );
+    }
     return context;
   }
 
@@ -946,6 +1090,34 @@ class $CallsTable extends Calls with TableInfo<$CallsTable, Call> {
         DriftSqlType.string,
         data['${effectivePrefix}credits_cost'],
       ),
+      idempotencyKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}idempotency_key'],
+      ),
+      serverCallId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_call_id'],
+      ),
+      serverStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_status'],
+      ),
+      viduEndReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}vidu_end_reason'],
+      ),
+      deductedSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deducted_seconds'],
+      ),
+      uncoveredSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}uncovered_seconds'],
+      ),
+      deadlineAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deadline_at'],
+      ),
     );
   }
 
@@ -970,6 +1142,30 @@ class Call extends DataClass implements Insertable<Call> {
   final DateTime? localReleasedAt;
   final int? billedSeconds;
   final String? creditsCost;
+
+  /// The key this client submitted with POST /v1/calls (CALL-15). A creation
+  /// whose answer never arrived may be presented again under the same key —
+  /// the service answers with the call it already made, never a second one.
+  /// A lost creation is never retried under a new key.
+  final String? idempotencyKey;
+
+  /// The service's id for the call. The control channel and every call API
+  /// address the call by it; the service mints it, the client only records it.
+  final String? serverCallId;
+
+  /// The service's status word as reconciliation last saw it (DESIGN §5.2).
+  final String? serverStatus;
+
+  /// The platform's own words for a platform end, when it gave any (END-07).
+  final String? viduEndReason;
+
+  /// The settlement: what the account paid and what the operator covered
+  /// (QUOTA-05/06). `billedSeconds` above holds the platform's own count.
+  final int? deductedSeconds;
+  final int? uncoveredSeconds;
+
+  /// The single-call deadline the service set at billing start (DESIGN §5.4).
+  final DateTime? deadlineAt;
   const Call({
     required this.id,
     required this.credentialId,
@@ -985,6 +1181,13 @@ class Call extends DataClass implements Insertable<Call> {
     this.localReleasedAt,
     this.billedSeconds,
     this.creditsCost,
+    this.idempotencyKey,
+    this.serverCallId,
+    this.serverStatus,
+    this.viduEndReason,
+    this.deductedSeconds,
+    this.uncoveredSeconds,
+    this.deadlineAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1016,6 +1219,27 @@ class Call extends DataClass implements Insertable<Call> {
     }
     if (!nullToAbsent || creditsCost != null) {
       map['credits_cost'] = Variable<String>(creditsCost);
+    }
+    if (!nullToAbsent || idempotencyKey != null) {
+      map['idempotency_key'] = Variable<String>(idempotencyKey);
+    }
+    if (!nullToAbsent || serverCallId != null) {
+      map['server_call_id'] = Variable<String>(serverCallId);
+    }
+    if (!nullToAbsent || serverStatus != null) {
+      map['server_status'] = Variable<String>(serverStatus);
+    }
+    if (!nullToAbsent || viduEndReason != null) {
+      map['vidu_end_reason'] = Variable<String>(viduEndReason);
+    }
+    if (!nullToAbsent || deductedSeconds != null) {
+      map['deducted_seconds'] = Variable<int>(deductedSeconds);
+    }
+    if (!nullToAbsent || uncoveredSeconds != null) {
+      map['uncovered_seconds'] = Variable<int>(uncoveredSeconds);
+    }
+    if (!nullToAbsent || deadlineAt != null) {
+      map['deadline_at'] = Variable<DateTime>(deadlineAt);
     }
     return map;
   }
@@ -1050,6 +1274,27 @@ class Call extends DataClass implements Insertable<Call> {
       creditsCost: creditsCost == null && nullToAbsent
           ? const Value.absent()
           : Value(creditsCost),
+      idempotencyKey: idempotencyKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(idempotencyKey),
+      serverCallId: serverCallId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverCallId),
+      serverStatus: serverStatus == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverStatus),
+      viduEndReason: viduEndReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(viduEndReason),
+      deductedSeconds: deductedSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deductedSeconds),
+      uncoveredSeconds: uncoveredSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(uncoveredSeconds),
+      deadlineAt: deadlineAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deadlineAt),
     );
   }
 
@@ -1073,6 +1318,13 @@ class Call extends DataClass implements Insertable<Call> {
       localReleasedAt: serializer.fromJson<DateTime?>(json['localReleasedAt']),
       billedSeconds: serializer.fromJson<int?>(json['billedSeconds']),
       creditsCost: serializer.fromJson<String?>(json['creditsCost']),
+      idempotencyKey: serializer.fromJson<String?>(json['idempotencyKey']),
+      serverCallId: serializer.fromJson<String?>(json['serverCallId']),
+      serverStatus: serializer.fromJson<String?>(json['serverStatus']),
+      viduEndReason: serializer.fromJson<String?>(json['viduEndReason']),
+      deductedSeconds: serializer.fromJson<int?>(json['deductedSeconds']),
+      uncoveredSeconds: serializer.fromJson<int?>(json['uncoveredSeconds']),
+      deadlineAt: serializer.fromJson<DateTime?>(json['deadlineAt']),
     );
   }
   @override
@@ -1093,6 +1345,13 @@ class Call extends DataClass implements Insertable<Call> {
       'localReleasedAt': serializer.toJson<DateTime?>(localReleasedAt),
       'billedSeconds': serializer.toJson<int?>(billedSeconds),
       'creditsCost': serializer.toJson<String?>(creditsCost),
+      'idempotencyKey': serializer.toJson<String?>(idempotencyKey),
+      'serverCallId': serializer.toJson<String?>(serverCallId),
+      'serverStatus': serializer.toJson<String?>(serverStatus),
+      'viduEndReason': serializer.toJson<String?>(viduEndReason),
+      'deductedSeconds': serializer.toJson<int?>(deductedSeconds),
+      'uncoveredSeconds': serializer.toJson<int?>(uncoveredSeconds),
+      'deadlineAt': serializer.toJson<DateTime?>(deadlineAt),
     };
   }
 
@@ -1111,6 +1370,13 @@ class Call extends DataClass implements Insertable<Call> {
     Value<DateTime?> localReleasedAt = const Value.absent(),
     Value<int?> billedSeconds = const Value.absent(),
     Value<String?> creditsCost = const Value.absent(),
+    Value<String?> idempotencyKey = const Value.absent(),
+    Value<String?> serverCallId = const Value.absent(),
+    Value<String?> serverStatus = const Value.absent(),
+    Value<String?> viduEndReason = const Value.absent(),
+    Value<int?> deductedSeconds = const Value.absent(),
+    Value<int?> uncoveredSeconds = const Value.absent(),
+    Value<DateTime?> deadlineAt = const Value.absent(),
   }) => Call(
     id: id ?? this.id,
     credentialId: credentialId ?? this.credentialId,
@@ -1132,6 +1398,21 @@ class Call extends DataClass implements Insertable<Call> {
         ? billedSeconds.value
         : this.billedSeconds,
     creditsCost: creditsCost.present ? creditsCost.value : this.creditsCost,
+    idempotencyKey: idempotencyKey.present
+        ? idempotencyKey.value
+        : this.idempotencyKey,
+    serverCallId: serverCallId.present ? serverCallId.value : this.serverCallId,
+    serverStatus: serverStatus.present ? serverStatus.value : this.serverStatus,
+    viduEndReason: viduEndReason.present
+        ? viduEndReason.value
+        : this.viduEndReason,
+    deductedSeconds: deductedSeconds.present
+        ? deductedSeconds.value
+        : this.deductedSeconds,
+    uncoveredSeconds: uncoveredSeconds.present
+        ? uncoveredSeconds.value
+        : this.uncoveredSeconds,
+    deadlineAt: deadlineAt.present ? deadlineAt.value : this.deadlineAt,
   );
   Call copyWithCompanion(CallsCompanion data) {
     return Call(
@@ -1165,6 +1446,27 @@ class Call extends DataClass implements Insertable<Call> {
       creditsCost: data.creditsCost.present
           ? data.creditsCost.value
           : this.creditsCost,
+      idempotencyKey: data.idempotencyKey.present
+          ? data.idempotencyKey.value
+          : this.idempotencyKey,
+      serverCallId: data.serverCallId.present
+          ? data.serverCallId.value
+          : this.serverCallId,
+      serverStatus: data.serverStatus.present
+          ? data.serverStatus.value
+          : this.serverStatus,
+      viduEndReason: data.viduEndReason.present
+          ? data.viduEndReason.value
+          : this.viduEndReason,
+      deductedSeconds: data.deductedSeconds.present
+          ? data.deductedSeconds.value
+          : this.deductedSeconds,
+      uncoveredSeconds: data.uncoveredSeconds.present
+          ? data.uncoveredSeconds.value
+          : this.uncoveredSeconds,
+      deadlineAt: data.deadlineAt.present
+          ? data.deadlineAt.value
+          : this.deadlineAt,
     );
   }
 
@@ -1184,13 +1486,20 @@ class Call extends DataClass implements Insertable<Call> {
           ..write('controlReadyAt: $controlReadyAt, ')
           ..write('localReleasedAt: $localReleasedAt, ')
           ..write('billedSeconds: $billedSeconds, ')
-          ..write('creditsCost: $creditsCost')
+          ..write('creditsCost: $creditsCost, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('serverCallId: $serverCallId, ')
+          ..write('serverStatus: $serverStatus, ')
+          ..write('viduEndReason: $viduEndReason, ')
+          ..write('deductedSeconds: $deductedSeconds, ')
+          ..write('uncoveredSeconds: $uncoveredSeconds, ')
+          ..write('deadlineAt: $deadlineAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     credentialId,
     characterId,
@@ -1205,7 +1514,14 @@ class Call extends DataClass implements Insertable<Call> {
     localReleasedAt,
     billedSeconds,
     creditsCost,
-  );
+    idempotencyKey,
+    serverCallId,
+    serverStatus,
+    viduEndReason,
+    deductedSeconds,
+    uncoveredSeconds,
+    deadlineAt,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1223,7 +1539,14 @@ class Call extends DataClass implements Insertable<Call> {
           other.controlReadyAt == this.controlReadyAt &&
           other.localReleasedAt == this.localReleasedAt &&
           other.billedSeconds == this.billedSeconds &&
-          other.creditsCost == this.creditsCost);
+          other.creditsCost == this.creditsCost &&
+          other.idempotencyKey == this.idempotencyKey &&
+          other.serverCallId == this.serverCallId &&
+          other.serverStatus == this.serverStatus &&
+          other.viduEndReason == this.viduEndReason &&
+          other.deductedSeconds == this.deductedSeconds &&
+          other.uncoveredSeconds == this.uncoveredSeconds &&
+          other.deadlineAt == this.deadlineAt);
 }
 
 class CallsCompanion extends UpdateCompanion<Call> {
@@ -1241,6 +1564,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
   final Value<DateTime?> localReleasedAt;
   final Value<int?> billedSeconds;
   final Value<String?> creditsCost;
+  final Value<String?> idempotencyKey;
+  final Value<String?> serverCallId;
+  final Value<String?> serverStatus;
+  final Value<String?> viduEndReason;
+  final Value<int?> deductedSeconds;
+  final Value<int?> uncoveredSeconds;
+  final Value<DateTime?> deadlineAt;
   final Value<int> rowid;
   const CallsCompanion({
     this.id = const Value.absent(),
@@ -1257,6 +1587,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
     this.localReleasedAt = const Value.absent(),
     this.billedSeconds = const Value.absent(),
     this.creditsCost = const Value.absent(),
+    this.idempotencyKey = const Value.absent(),
+    this.serverCallId = const Value.absent(),
+    this.serverStatus = const Value.absent(),
+    this.viduEndReason = const Value.absent(),
+    this.deductedSeconds = const Value.absent(),
+    this.uncoveredSeconds = const Value.absent(),
+    this.deadlineAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CallsCompanion.insert({
@@ -1274,6 +1611,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
     this.localReleasedAt = const Value.absent(),
     this.billedSeconds = const Value.absent(),
     this.creditsCost = const Value.absent(),
+    this.idempotencyKey = const Value.absent(),
+    this.serverCallId = const Value.absent(),
+    this.serverStatus = const Value.absent(),
+    this.viduEndReason = const Value.absent(),
+    this.deductedSeconds = const Value.absent(),
+    this.uncoveredSeconds = const Value.absent(),
+    this.deadlineAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        credentialId = Value(credentialId),
@@ -1296,6 +1640,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
     Expression<DateTime>? localReleasedAt,
     Expression<int>? billedSeconds,
     Expression<String>? creditsCost,
+    Expression<String>? idempotencyKey,
+    Expression<String>? serverCallId,
+    Expression<String>? serverStatus,
+    Expression<String>? viduEndReason,
+    Expression<int>? deductedSeconds,
+    Expression<int>? uncoveredSeconds,
+    Expression<DateTime>? deadlineAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1313,6 +1664,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
       if (localReleasedAt != null) 'local_released_at': localReleasedAt,
       if (billedSeconds != null) 'billed_seconds': billedSeconds,
       if (creditsCost != null) 'credits_cost': creditsCost,
+      if (idempotencyKey != null) 'idempotency_key': idempotencyKey,
+      if (serverCallId != null) 'server_call_id': serverCallId,
+      if (serverStatus != null) 'server_status': serverStatus,
+      if (viduEndReason != null) 'vidu_end_reason': viduEndReason,
+      if (deductedSeconds != null) 'deducted_seconds': deductedSeconds,
+      if (uncoveredSeconds != null) 'uncovered_seconds': uncoveredSeconds,
+      if (deadlineAt != null) 'deadline_at': deadlineAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1332,6 +1690,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
     Value<DateTime?>? localReleasedAt,
     Value<int?>? billedSeconds,
     Value<String?>? creditsCost,
+    Value<String?>? idempotencyKey,
+    Value<String?>? serverCallId,
+    Value<String?>? serverStatus,
+    Value<String?>? viduEndReason,
+    Value<int?>? deductedSeconds,
+    Value<int?>? uncoveredSeconds,
+    Value<DateTime?>? deadlineAt,
     Value<int>? rowid,
   }) {
     return CallsCompanion(
@@ -1349,6 +1714,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
       localReleasedAt: localReleasedAt ?? this.localReleasedAt,
       billedSeconds: billedSeconds ?? this.billedSeconds,
       creditsCost: creditsCost ?? this.creditsCost,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      serverCallId: serverCallId ?? this.serverCallId,
+      serverStatus: serverStatus ?? this.serverStatus,
+      viduEndReason: viduEndReason ?? this.viduEndReason,
+      deductedSeconds: deductedSeconds ?? this.deductedSeconds,
+      uncoveredSeconds: uncoveredSeconds ?? this.uncoveredSeconds,
+      deadlineAt: deadlineAt ?? this.deadlineAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1398,6 +1770,27 @@ class CallsCompanion extends UpdateCompanion<Call> {
     if (creditsCost.present) {
       map['credits_cost'] = Variable<String>(creditsCost.value);
     }
+    if (idempotencyKey.present) {
+      map['idempotency_key'] = Variable<String>(idempotencyKey.value);
+    }
+    if (serverCallId.present) {
+      map['server_call_id'] = Variable<String>(serverCallId.value);
+    }
+    if (serverStatus.present) {
+      map['server_status'] = Variable<String>(serverStatus.value);
+    }
+    if (viduEndReason.present) {
+      map['vidu_end_reason'] = Variable<String>(viduEndReason.value);
+    }
+    if (deductedSeconds.present) {
+      map['deducted_seconds'] = Variable<int>(deductedSeconds.value);
+    }
+    if (uncoveredSeconds.present) {
+      map['uncovered_seconds'] = Variable<int>(uncoveredSeconds.value);
+    }
+    if (deadlineAt.present) {
+      map['deadline_at'] = Variable<DateTime>(deadlineAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1421,6 +1814,13 @@ class CallsCompanion extends UpdateCompanion<Call> {
           ..write('localReleasedAt: $localReleasedAt, ')
           ..write('billedSeconds: $billedSeconds, ')
           ..write('creditsCost: $creditsCost, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('serverCallId: $serverCallId, ')
+          ..write('serverStatus: $serverStatus, ')
+          ..write('viduEndReason: $viduEndReason, ')
+          ..write('deductedSeconds: $deductedSeconds, ')
+          ..write('uncoveredSeconds: $uncoveredSeconds, ')
+          ..write('deadlineAt: $deadlineAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3152,6 +3552,13 @@ typedef $$CallsTableCreateCompanionBuilder = CallsCompanion Function({
   Value<DateTime?> localReleasedAt,
   Value<int?> billedSeconds,
   Value<String?> creditsCost,
+  Value<String?> idempotencyKey,
+  Value<String?> serverCallId,
+  Value<String?> serverStatus,
+  Value<String?> viduEndReason,
+  Value<int?> deductedSeconds,
+  Value<int?> uncoveredSeconds,
+  Value<DateTime?> deadlineAt,
   Value<int> rowid,
 });
 typedef $$CallsTableUpdateCompanionBuilder = CallsCompanion Function({
@@ -3169,6 +3576,13 @@ typedef $$CallsTableUpdateCompanionBuilder = CallsCompanion Function({
   Value<DateTime?> localReleasedAt,
   Value<int?> billedSeconds,
   Value<String?> creditsCost,
+  Value<String?> idempotencyKey,
+  Value<String?> serverCallId,
+  Value<String?> serverStatus,
+  Value<String?> viduEndReason,
+  Value<int?> deductedSeconds,
+  Value<int?> uncoveredSeconds,
+  Value<DateTime?> deadlineAt,
   Value<int> rowid,
 });
 
@@ -3271,6 +3685,41 @@ class $$CallsTableFilterComposer extends Composer<_$AppDatabase, $CallsTable> {
 
   ColumnFilters<String> get creditsCost => $composableBuilder(
     column: $table.creditsCost,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get idempotencyKey => $composableBuilder(
+    column: $table.idempotencyKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serverCallId => $composableBuilder(
+    column: $table.serverCallId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serverStatus => $composableBuilder(
+    column: $table.serverStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get viduEndReason => $composableBuilder(
+    column: $table.viduEndReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deductedSeconds => $composableBuilder(
+    column: $table.deductedSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get uncoveredSeconds => $composableBuilder(
+    column: $table.uncoveredSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deadlineAt => $composableBuilder(
+    column: $table.deadlineAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3378,6 +3827,41 @@ class $$CallsTableOrderingComposer
     column: $table.creditsCost,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get idempotencyKey => $composableBuilder(
+    column: $table.idempotencyKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serverCallId => $composableBuilder(
+    column: $table.serverCallId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serverStatus => $composableBuilder(
+    column: $table.serverStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get viduEndReason => $composableBuilder(
+    column: $table.viduEndReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deductedSeconds => $composableBuilder(
+    column: $table.deductedSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get uncoveredSeconds => $composableBuilder(
+    column: $table.uncoveredSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deadlineAt => $composableBuilder(
+    column: $table.deadlineAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CallsTableAnnotationComposer
@@ -3444,6 +3928,41 @@ class $$CallsTableAnnotationComposer
 
   GeneratedColumn<String> get creditsCost => $composableBuilder(
     column: $table.creditsCost,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get idempotencyKey => $composableBuilder(
+    column: $table.idempotencyKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get serverCallId => $composableBuilder(
+    column: $table.serverCallId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get serverStatus => $composableBuilder(
+    column: $table.serverStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get viduEndReason => $composableBuilder(
+    column: $table.viduEndReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get deductedSeconds => $composableBuilder(
+    column: $table.deductedSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get uncoveredSeconds => $composableBuilder(
+    column: $table.uncoveredSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get deadlineAt => $composableBuilder(
+    column: $table.deadlineAt,
     builder: (column) => column,
   );
 
@@ -3515,6 +4034,13 @@ class $$CallsTableTableManager
                 Value<DateTime?> localReleasedAt = const Value.absent(),
                 Value<int?> billedSeconds = const Value.absent(),
                 Value<String?> creditsCost = const Value.absent(),
+                Value<String?> idempotencyKey = const Value.absent(),
+                Value<String?> serverCallId = const Value.absent(),
+                Value<String?> serverStatus = const Value.absent(),
+                Value<String?> viduEndReason = const Value.absent(),
+                Value<int?> deductedSeconds = const Value.absent(),
+                Value<int?> uncoveredSeconds = const Value.absent(),
+                Value<DateTime?> deadlineAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CallsCompanion(
                 id: id,
@@ -3531,6 +4057,13 @@ class $$CallsTableTableManager
                 localReleasedAt: localReleasedAt,
                 billedSeconds: billedSeconds,
                 creditsCost: creditsCost,
+                idempotencyKey: idempotencyKey,
+                serverCallId: serverCallId,
+                serverStatus: serverStatus,
+                viduEndReason: viduEndReason,
+                deductedSeconds: deductedSeconds,
+                uncoveredSeconds: uncoveredSeconds,
+                deadlineAt: deadlineAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3549,6 +4082,13 @@ class $$CallsTableTableManager
                 Value<DateTime?> localReleasedAt = const Value.absent(),
                 Value<int?> billedSeconds = const Value.absent(),
                 Value<String?> creditsCost = const Value.absent(),
+                Value<String?> idempotencyKey = const Value.absent(),
+                Value<String?> serverCallId = const Value.absent(),
+                Value<String?> serverStatus = const Value.absent(),
+                Value<String?> viduEndReason = const Value.absent(),
+                Value<int?> deductedSeconds = const Value.absent(),
+                Value<int?> uncoveredSeconds = const Value.absent(),
+                Value<DateTime?> deadlineAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CallsCompanion.insert(
                 id: id,
@@ -3565,6 +4105,13 @@ class $$CallsTableTableManager
                 localReleasedAt: localReleasedAt,
                 billedSeconds: billedSeconds,
                 creditsCost: creditsCost,
+                idempotencyKey: idempotencyKey,
+                serverCallId: serverCallId,
+                serverStatus: serverStatus,
+                viduEndReason: viduEndReason,
+                deductedSeconds: deductedSeconds,
+                uncoveredSeconds: uncoveredSeconds,
+                deadlineAt: deadlineAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

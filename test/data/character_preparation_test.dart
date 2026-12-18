@@ -94,11 +94,14 @@ void main() {
       ); // stale form state cannot erase the ID
       final submitted = await repository.submit(edited);
       expect(api.uploads, hasLength(1));
-      final session = buildSession(submitted, 'offline-user');
-      expect((session['avatar'] as Json)['id'], 'prepared-a');
-      expect((session['avatar'] as Json)['persona'], 'New persona');
-      expect((session['avatar'] as Json)['voice'], 'Tina');
-      expect((session['memory_retrieval'] as Json)['agent_id'], image.id);
+      // The call session is the service's to assemble now; what the submitted
+      // character owes it is the prepared asset, the persona text and the
+      // voice under the character's own id.
+      expect(submitted.avatarId, 'prepared-a');
+      expect(submitted.persona, 'New persona');
+      expect(submitted.voice, 'Tina');
+      expect(submitted.id, image.id);
+      validateCharacterDetails(submitted);
     },
   );
 

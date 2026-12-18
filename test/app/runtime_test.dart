@@ -8,8 +8,6 @@ import 'package:xiaoyu/data/local/call_store.dart';
 import 'package:xiaoyu/data/local/database.dart';
 import 'package:xiaoyu/data/services/vidu_api.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
-import 'package:xiaoyu/data/services/vidu_signaling.dart';
-import 'package:xiaoyu/domain/models.dart';
 import 'package:xiaoyu/domain/vidu_platform.dart';
 
 import '../support/fixture.dart';
@@ -29,13 +27,6 @@ void main() {
       expect(app.platform, platform);
       expect(app.api.platform, platform);
       expect(app.calls.platform, platform);
-      // Built but never connected, so the offline test makes no network access.
-      final signaling = app.calls.signalFactory(
-        const Credential('offline-account', 'test-only-key'),
-        'live',
-      ) as ViduSignaling;
-      expect(signaling.platform, platform);
-      await signaling.close();
     });
   }
 
@@ -80,11 +71,7 @@ void main() {
     await secure.write(key: 'vidu.old-account', value: 'a-key-left-behind');
     // A call the older version never saw the end of.
     final store = DriftCallStore(local);
-    await store.begin(
-      'old-call',
-      companion,
-      const Credential('old-account', 'a-key-left-behind'),
-    );
+    await store.begin('old-call', companion, ownerId: 'old-account');
     await store.update('old-call', {
       'liveId': 'live-old',
       'phase': 'connected',

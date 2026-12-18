@@ -63,9 +63,10 @@ void main() {
         );
         final restored = Character.fromJson(c.toJson());
         expect(restored.voiceProvider, voice.provider);
-        final body = buildSession(restored, 'profile');
-        expect(body['voice_model'], {'provider': voice.provider.apiValue});
-        expect(body['avatar']['voice'], voice.id);
+        // The session body is the service's to assemble now; what the catalog
+        // owes the call is a voice valid on this platform under its own id.
+        expect(restored.voice, voice.id);
+        validateCharacterDetails(restored);
         expect(voice.selection.id, voice.id);
         expect(voice.selection.provider, voice.provider);
       }
@@ -96,12 +97,14 @@ void main() {
       expect(ids.add('${voice.provider.apiValue}:${voice.id}'), isTrue);
       expect(voice.name, isNotEmpty);
       expect(voice.languages, contains(voice.languageSummary));
-      final body = buildSession(
-        character.copyWith(voice: voice.id, voiceProvider: voice.provider),
-        'profile',
-        platform: ViduPlatform.intl,
+      // A catalog voice survives the round trip and stays valid globally.
+      final restored = Character.fromJson(
+        character
+            .copyWith(voice: voice.id, voiceProvider: voice.provider)
+            .toJson(),
       );
-      expect(body['avatar']['voice'], voice.id);
+      expect(restored.voice, voice.id);
+      validateCharacterDetails(restored, platform: ViduPlatform.intl);
       if (voice.provider == VoiceProvider.qwenOmni) {
         expect(
           voice.trialUrl,
@@ -134,9 +137,7 @@ void main() {
       final restored = Character.fromJson(old);
       expect(restored.voice, 'Cherry');
       expect(restored.voiceProvider, VoiceProvider.qwenOmni);
-      expect(buildSession(restored, 'profile')['voice_model'], {
-        'provider': 'qwen_omni',
-      });
+      validateCharacterDetails(restored);
       expect(isCompatibleVoice(VoiceProvider.qwenOmni, 'Chelsie'), isTrue);
       expect(findVoice(VoiceProvider.qwenOmni, 'Cherry'), isNull);
       expect(
@@ -155,7 +156,7 @@ void main() {
         character.copyWith(voice: 'male-qn-qingse'),
         character.copyWith(voice: 'not-a-voice'),
       ]) {
-        expect(() => buildSession(bad, 'profile'), throwsA(isA<AppFailure>()));
+        expect(() => validateCharacterDetails(bad), throwsA(isA<AppFailure>()));
       }
       expect(
         () => Character.fromJson({

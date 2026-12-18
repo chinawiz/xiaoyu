@@ -1007,6 +1007,333 @@ void main() {
     );
   });
 
+  group('calls (the contract 通话 group)', () {
+    const callId = 'aa1b2c3d-4e5f-4a1b-8c9d-0e1f2a3b4c5d';
+    const roleId = 'f1e2d3c4-b5a6-4788-9900-aabbccddeeff';
+
+    /// The RTC join facts exactly as the contract spells them: four strings,
+    /// the user id in the precise form the platform signed.
+    Map<String, Object?> rtc([Map<String, Object?> overrides = const {}]) => {
+      'app_id': 'agora-app',
+      'channel_id': 'call-$callId',
+      'user_id': 'u_9f8e7d6c',
+      'token': 'agora-token',
+      ...overrides,
+    };
+
+    /// A call as the creation answer carries it.
+    Map<String, Object?> callJson([
+      Map<String, Object?> overrides = const {},
+    ]) => {
+      'id': callId,
+      'character_id': roleId,
+      'status': 'prepared',
+      'rtc': rtc(),
+      'ticket': 'one-time-ticket',
+      'ticket_expires_at': '2026-01-01T12:01:00Z',
+      'deadline_at': '2026-01-01T13:00:00Z',
+      'created_at': '2026-01-01T12:00:00Z',
+      ...overrides,
+    };
+
+    /// A call as the detail answer spells it: state and settlement.
+    Map<String, Object?> detailJson([
+      Map<String, Object?> overrides = const {},
+    ]) => {
+      'id': callId,
+      'character_id': roleId,
+      'status': 'settled',
+      'end_reason': 'user_end',
+      'vidu_end_reason': null,
+      'billed_seconds': 312,
+      'deducted_seconds': 300,
+      'uncovered_seconds': 12,
+      'deadline_at': '2026-01-01T13:00:00Z',
+      'created_at': '2026-01-01T12:00:00Z',
+      ...overrides,
+    };
+
+    test(
+      'creating sends character and idempotency key, reads call and ticket',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/calls'
+                ? jsonBody(callJson(), 201)
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final opening = await api.createCall(
+          'test-access',
+          characterId: roleId,
+          idempotencyKey: 'key-1',
+        );
+
+        final request = sent.single;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/v1/calls');
+        expect(body(request), {
+          'character_id': roleId,
+          'idempotency_key': 'key-1',
+        });
+        expect(request.headers['authorization'], 'Bearer test-access');
+        expect(opening.callId, callId);
+        expect(opening.status, 'prepared');
+        expect(opening.rtc, rtc());
+        for (final key in ['app_id', 'channel_id', 'user_id', 'token']) {
+          expect(opening.rtc[key], isA<String>(), reason: key);
+        }
+        expect(opening.ticket, 'one-time-ticket');
+        expect(opening.ticketExpiresAt, now.add(const Duration(minutes: 1)));
+        expect(opening.deadlineAt, DateTime.utc(2026, 1, 1, 13));
+        expect(opening.createdAt, now);
+        expect(opening.repeated, isFalse, reason: '201 is a fresh creation');
+      },
+    );
+
+    test(
+      'a repeated idempotency key reads as the same call, never a new one',
+      () async {
+        final (api, sent, _) = service(
+          agreed((request) => jsonBody(callJson({'ticket': null}), 200)),
+        );
+
+        final opening = await api.createCall(
+          'test-access',
+          characterId: roleId,
+          idempotencyKey: 'key-1',
+        );
+
+        expect(opening.repeated, isTrue, reason: 'HTTP 200 replays the call');
+        expect(opening.callId, callId);
+        expect(opening.ticket, isNull, reason: 'a replay hands out no ticket');
+      },
+    );
+
+    test(
+      'creation refusals are reported by the name the service gives',
+      () async {
+        final cases = [
+          (400, 'invalidRequest'),
+          (400, 'characterNotReady'),
+          (400, 'insufficientQuota'),
+          (409, 'callActive'),
+          (429, 'platformBusy'),
+          (404, 'notFound'),
+          (401, 'unauthorized'),
+          (500, 'internal'),
+        ];
+        for (final (status, code) in cases) {
+          final (api, _, _) = service((_) => jsonBody({'error': code}, status));
+
+          await expectLater(
+            api.createCall(
+              'test-access',
+              characterId: roleId,
+              idempotencyKey: 'k',
+            ),
+            throwsA(
+              isA<AppFailure>()
+                  .having((e) => e.code, 'code', code)
+                  .having((e) => e.status, 'status', status),
+            ),
+            reason: '$status $code',
+          );
+        }
+      },
+    );
+
+    test('one call is read back and ended by its id in the path', () async {
+      final (api, sent, _) = service(
+        agreed((request) => jsonBody(detailJson())),
+      );
+
+      final status = await api.callDetail('test-access', callId);
+      final ended = await api.endCall('test-access', callId);
+
+      expect(sent.map((r) => '${r.method} ${r.uri.path}'), [
+        'GET /v1/calls/$callId',
+        'POST /v1/calls/$callId/end',
+      ]);
+      expect(sent.last.data, isNull, reason: 'ending carries no body');
+      expect(status.callId, callId);
+      expect(status.status, 'settled');
+      expect(status.endReason, 'user_end');
+      expect(status.billedSeconds, 312);
+      expect(status.deductedSeconds, 300);
+      expect(status.uncoveredSeconds, 12);
+      expect(status.deadlineAt, DateTime.utc(2026, 1, 1, 13));
+      expect(status.finished, isTrue);
+      expect(ended.status, 'settled');
+    });
+
+    test(
+      'a call that has not settled carries no end reason or billing',
+      () async {
+        final (api, _, _) = service(
+          agreed(
+            (_) => jsonBody(
+              detailJson({
+                'status': 'active',
+                'end_reason': null,
+                'billed_seconds': null,
+              }),
+            ),
+          ),
+        );
+
+        final status = await api.callDetail('test-access', callId);
+
+        expect(status.open, isTrue);
+        expect(status.finished, isFalse);
+        expect(status.endReason, isNull);
+        expect(status.billedSeconds, isNull);
+      },
+    );
+
+    test('the reconnect ticket is minted by the call id, read once', () async {
+      final (api, sent, _) = service(
+        agreed(
+          (request) => request.uri.path == '/v1/calls/$callId/ticket'
+              ? jsonBody({
+                  'ticket': 'next-ticket',
+                  'ticket_expires_at': '2026-01-01T12:01:00Z',
+                })
+              : throw StateError('unexpected'),
+        ),
+      );
+
+      final ticket = await api.callTicket('test-access', callId);
+
+      expect(sent.single.method, 'POST');
+      expect(sent.single.uri.path, '/v1/calls/$callId/ticket');
+      expect(ticket.ticket, 'next-ticket');
+      expect(ticket.expiresAt, now.add(const Duration(minutes: 1)));
+    });
+
+    test('an ended call refuses the reconnect ticket by its name', () async {
+      final (api, _, _) = service((_) => jsonBody({'error': 'callEnded'}, 409));
+
+      await expectLater(
+        api.callTicket('test-access', callId),
+        throwsA(isA<AppFailure>().having((e) => e.code, 'code', 'callEnded')),
+      );
+    });
+
+    test(
+      'transcripts are read ascending, with the paging cursor kept out',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/calls/$callId/messages'
+                ? jsonBody({
+                    'messages': [
+                      {'seq': 3, 'speaker': 'user', 'content': '你好'},
+                      {'seq': 4, 'speaker': 'assistant', 'content': '你好呀'},
+                    ],
+                    'next_cursor': null,
+                  })
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final lines = await api.callMessages(
+          'test-access',
+          callId,
+          after: 2,
+          limit: 50,
+        );
+
+        expect(sent.single.uri.queryParameters, {'after': '2', 'limit': '50'});
+        expect(lines, hasLength(2));
+        expect(lines.first.seq, 3);
+        expect(lines.first.speaker, 'user');
+        expect(lines.first.content, '你好');
+        expect(lines.last.speaker, 'assistant');
+      },
+    );
+
+    test(
+      'the history page reads newest first with its older-page cursor',
+      () async {
+        final (api, sent, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/calls'
+                ? jsonBody({
+                    'calls': [detailJson()],
+                    'next_cursor': '2026-01-01T12:00:00Z',
+                  })
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final page = await api.callHistory(
+          'test-access',
+          before: DateTime.utc(2026, 1, 2),
+          limit: 20,
+        );
+
+        expect(sent.single.uri.queryParameters, {
+          'before': '2026-01-02T00:00:00.000Z',
+          'limit': '20',
+        });
+        expect(page.calls.single.callId, callId);
+        expect(page.nextCursor, '2026-01-01T12:00:00Z');
+      },
+    );
+
+    test(
+      'a detail answer that cannot be read is protocol, not success',
+      () async {
+        for (final answer in [
+          jsonBody({'unexpected': true}),
+          jsonBody(detailJson()..remove('uncovered_seconds')),
+          jsonBody(detailJson()..remove('status')),
+          jsonBody('{not json'),
+        ]) {
+          final (api, _, _) = service((_) => answer);
+
+          await expectLater(
+            api.callDetail('test-access', callId),
+            throwsA(
+              isA<AppFailure>().having((e) => e.code, 'code', 'protocol'),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'the new calls refuse to run against a build with no service address',
+      () async {
+        for (final call in [
+          () => HostedClient.open().createCall(
+            't',
+            characterId: roleId,
+            idempotencyKey: 'k',
+          ),
+          () => HostedClient.open().callDetail('t', callId),
+          () => HostedClient.open().endCall('t', callId),
+          () => HostedClient.open().callTicket('t', callId),
+          () => HostedClient.open().callMessages('t', callId),
+          () => HostedClient.open().callHistory('t'),
+        ]) {
+          await expectLater(
+            call(),
+            throwsA(
+              isA<AppFailure>().having(
+                (e) => e.code,
+                'code',
+                'serviceNotConfigured',
+              ),
+            ),
+          );
+        }
+      },
+    );
+  });
+
   group('connections', () {
     test('are opened when first needed and kept', () async {
       final (api, _, connections) = service(

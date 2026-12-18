@@ -280,6 +280,37 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String usageSeconds(int seconds) {
+    return '计费 $seconds 秒';
+  }
+
+  @override
+  String get loadOlder => '加载更早的通话';
+
+  @override
+  String endReasonName(String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'user_end': '你结束了通话',
+      'quota_exhausted': '通话额度已用完',
+      'max_duration': '通话达到单次时长上限',
+      'client_not_joined': '这通通话未能接入',
+      'client_lost': '连接中断时间过长',
+      'connection_interrupted': '连接被中断',
+      'platform_end': '对方结束了通话',
+      'banned': '此账号已无法继续通话',
+      'server_restart': '通话期间服务重启',
+      'platform_unavailable': '形象服务暂不可用',
+      'rtc_failure': '媒体连接失败',
+      'prepare_timeout': '连接耗时过长',
+      'connection_lost': '连接已丢失',
+      'app_background': '应用退到后台时结束',
+      'app_exit': '应用关闭时结束',
+      'other': '通话已结束',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String error(String code) {
     String _temp0 = intl.Intl.selectLogic(code, {
       'missingKey': '此功能当前版本还不能用。',
@@ -323,6 +354,12 @@ class AppLocalizationsZh extends AppLocalizations {
       'tooManyCharacters': '角色数量已达上限。可以删除不再需要的角色后再创建。',
       'imageTooLarge': '照片太大，服务没有接受。请换一张小一点的照片再试。',
       'platformUnavailable': '形象服务暂时不可用，请稍后重试。',
+      'callActive': '有尚未结束的通话，请先在历史记录中核对。',
+      'platformBusy': '当前全平台通话较多，请稍后再试。',
+      'insufficientQuota': '通话至少需要一分钟额度，请先充值。',
+      'characterNotReady': '该角色的形象还在处理中，请稍后再试。',
+      'callEnded': '通话已结束，无法重新接入。',
+      'frameNotAllowed': '该指令无法发送，请更新应用后重试。',
       'other': '操作未完成，请检查网络或稍后重试。',
     });
     return '$_temp0';

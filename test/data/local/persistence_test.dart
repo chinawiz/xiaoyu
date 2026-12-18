@@ -44,11 +44,7 @@ void main() {
       voice: 'zh_female_vv_uranus_bigtts',
     );
     await local.saveCharacter(doubao);
-    await calls.begin(
-      'doubao-call',
-      doubao,
-      const domain.Credential('account', 'test-only-key'),
-    );
+    await calls.begin('doubao-call', doubao, ownerId: 'account');
     await db.close();
     db = AppDatabase.forTesting(
       NativeDatabase(File('${dir.path}/test.sqlite')),
@@ -65,19 +61,16 @@ void main() {
     final snapshot = (await local.watchCalls().first).single.characterSnapshot;
     expect(snapshot, contains('"voiceProvider":"doubao"'));
     expect(snapshot, contains(doubao.voice));
-    expect(domain.buildSession(restored, 'profile')['voice_model'], {
-      'provider': 'doubao',
-    });
+    // The call session itself is the service's to assemble now; what the app
+    // owes it is the voice and provider surviving a restart unchanged.
+    expect(restored.voiceProvider, VoiceProvider.doubao);
+    domain.validateCharacterDetails(restored);
   });
   test('profile, character, message and usage survive closing and reopening SQLite', () async {
     final profile = await local.profileId();
     expect(await local.profileId(), profile);
     await local.saveCharacter(character);
-    await calls.begin(
-      'call',
-      character,
-      const domain.Credential('account', 'test-only-key'),
-    );
+    await calls.begin('call', character, ownerId: 'account');
     await calls.update('call', {
       'liveId': 'live',
       'phase': 'connected',

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'vidu_platform.dart';
 import 'voice_catalog.dart';
 
@@ -147,7 +145,7 @@ class CallSnapshot {
     this.phase = CallPhase.idle,
     this.callId,
     this.character,
-    this.liveId,
+    this.serverCallId,
     this.controlReady = false,
     this.joined = false,
     this.published = false,
@@ -160,15 +158,23 @@ class CallSnapshot {
     this.error,
     this.readyAt,
     this.voice,
+    this.endReason,
   });
   final CallPhase phase;
-  final String? callId, liveId, error, voice;
+
+  /// The attempt's local row id and the service's id for the call, once the
+  /// creation answered.
+  final String? callId, serverCallId, error, voice;
   final Character? character;
   final bool controlReady, joined, published, audioReady, firstFrame, muted;
   final bool playbackMuted;
   final String route;
   final RemoteVideo? video;
   final DateTime? readyAt;
+
+  /// Why the call is ending, as the service named it (PRD §9 END-01..10).
+  /// Displayed through the localized end-reason words, never raw.
+  final String? endReason;
   bool get active => {
     CallPhase.creating,
     CallPhase.initializing,
@@ -179,7 +185,7 @@ class CallSnapshot {
   bool get interactive => phase == CallPhase.connected && controlReady;
   CallSnapshot copyWith({
     CallPhase? phase,
-    String? liveId,
+    String? serverCallId,
     bool? controlReady,
     bool? joined,
     bool? published,
@@ -192,11 +198,12 @@ class CallSnapshot {
     String? error,
     DateTime? readyAt,
     String? voice,
+    String? endReason,
   }) => CallSnapshot(
     phase: phase ?? this.phase,
     callId: callId,
     character: character,
-    liveId: liveId ?? this.liveId,
+    serverCallId: serverCallId ?? this.serverCallId,
     controlReady: controlReady ?? this.controlReady,
     joined: joined ?? this.joined,
     published: published ?? this.published,
@@ -209,6 +216,7 @@ class CallSnapshot {
     error: error ?? this.error,
     readyAt: readyAt ?? this.readyAt,
     voice: voice ?? this.voice,
+    endReason: endReason ?? this.endReason,
   );
 }
 
@@ -225,36 +233,3 @@ void validateCharacterDetails(Character c, {ViduPlatform? platform}) {
     throw const AppFailure('voiceInvalid');
   }
 }
-
-Json buildSession(Character c, String profileId, {ViduPlatform? platform}) {
-  validateCharacterDetails(c, platform: platform);
-  if (!c.ready) throw const AppFailure('characterIncomplete');
-  // User text is preserved verbatim; the wrapper is explicit and predictable.
-  return {
-    'model': 'vidu-s2',
-    'call_mode': 'video',
-    'resolution': '720p',
-    'rtc': {'provider': 'agora'},
-    'voice_model': {'provider': c.voiceProvider.apiValue},
-    'avatar': {
-      'id': c.avatarId,
-      'persona': c.persona,
-      'voice': c.voice,
-      if (c.greeting.isNotEmpty) 'greeting_instruction': c.greeting,
-    },
-    'audio': {'enable_transcription': true},
-    'action': {'enabled': true, 'library_id': '0'},
-    if (c.memory)
-      'memory_retrieval': {
-        'enabled': true,
-        'provider': 'vidu',
-        'user_id': profileId,
-        'agent_id': c.id,
-        'enable_write': true,
-      },
-    'idle_timeout_seconds': 300,
-    'enable_recording': false,
-  };
-}
-
-String encodeJson(Json value) => jsonEncode(value);

@@ -104,7 +104,24 @@
       }
     }
   },
-  "error": "{code, select, missingKey{此功能当前版本还不能用。} unauthorized{登录已失效，请重新登录。} forbidden{当前账号无权访问该资源。} channelUnavailable{声网通道不可用，请向 Vidu 确认开通状态。} insufficientCredit{Vidu 账号额度不足。} characterIncomplete{请补全名称、人设、就绪形象与兼容声音。} wrongCredential{此角色属于另一套凭证配置，请恢复原配置。} microphoneDenied{需要麦克风权限才能通话，请在系统设置中允许。} pendingCall{有尚未确认结束的通话，请先在历史中核对。} prepareTimeout{连接准备超时，正在结束并核对。} connectionLost{连接已中断，正在结束并核对。} notConnected{请先接通实时通话。} actionCooldown{请稍等两秒再发送动作。} imageInvalid{请选择支持的图片格式，且大小小于 20 MB。} inputInvalid{请检查输入内容及长度。} voicePending{有声音更新正在等待确认，请稍候。} voiceUnknown{声音更新结果未知，请在下次通话再调整。} voiceChangeFailed{声音更新失败，当前声音保持原设置。} commandRejected{平台未接受该指令。} notFound{资源不存在或暂不可查询。} protocol{平台响应格式暂不兼容，请保留待核对状态。} characterFieldsIncomplete{请填写名称、人设并选择声音，检查文字是否超过长度限制。} avatarUploadFailed{照片上传失败，原图已保留。请重新提交或在高级设置中重新创建。} avatarImageChanged{照片或账号已切换，请使用当前照片重新提交。} avatarUploadUnknown{照片上传结果未确认，请稍后在高级设置中重新创建。} avatarProcessing{云端形象正在处理中，资料已保存。状态会自动更新，可返回首页查看。} avatarFailed{云端形象处理失败。请在高级设置中重新创建形象，或更换照片。}voiceInvalid{音色与语音模型不匹配，请重新选择。}voiceChangeUnsupported{豆包暂不支持通话中更换音色，请在角色编辑页设置下次通话的声音。}textChatUnsupported{此语音模型暂不支持文字对话，请直接说话或使用快捷动作。} emailInvalid{邮箱格式不正确，请检查。}codeRejected{验证码不正确或已过期，请重新获取。}network{网络连接不上，请检查网络后重试。}serviceNotConfigured{这个安装包没有配置服务地址，暂时无法登录。}internal{服务出了点问题，请稍后重试。}invalidRequest{服务没有接受这次请求，请更新应用后重试。}unsupportedMediaType{服务没有接受这次请求的格式，请更新应用后重试。}refreshRejected{登录已过期，请重新登录。}tooManyCharacters{角色数量已达上限。可以删除不再需要的角色后再创建。}imageTooLarge{照片太大，服务没有接受。请换一张小一点的照片再试。}platformUnavailable{形象服务暂时不可用，请稍后重试。}other{操作未完成，请检查网络或稍后重试。}}",
+  "usageSeconds": "计费 {seconds} 秒",
+  "@usageSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "loadOlder": "加载更早的通话",
+  "endReasonName": "{reason, select, user_end{你结束了通话} quota_exhausted{通话额度已用完} max_duration{通话达到单次时长上限} client_not_joined{这通通话未能接入} client_lost{连接中断时间过长} connection_interrupted{连接被中断} platform_end{对方结束了通话} banned{此账号已无法继续通话} server_restart{通话期间服务重启} platform_unavailable{形象服务暂不可用} rtc_failure{媒体连接失败} prepare_timeout{连接耗时过长} connection_lost{连接已丢失} app_background{应用退到后台时结束} app_exit{应用关闭时结束} other{通话已结束}}",
+  "@endReasonName": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "error": "{code, select, missingKey{此功能当前版本还不能用。} unauthorized{登录已失效，请重新登录。} forbidden{当前账号无权访问该资源。} channelUnavailable{声网通道不可用，请向 Vidu 确认开通状态。} insufficientCredit{Vidu 账号额度不足。} characterIncomplete{请补全名称、人设、就绪形象与兼容声音。} wrongCredential{此角色属于另一套凭证配置，请恢复原配置。} microphoneDenied{需要麦克风权限才能通话，请在系统设置中允许。} pendingCall{有尚未确认结束的通话，请先在历史中核对。} prepareTimeout{连接准备超时，正在结束并核对。} connectionLost{连接已中断，正在结束并核对。} notConnected{请先接通实时通话。} actionCooldown{请稍等两秒再发送动作。} imageInvalid{请选择支持的图片格式，且大小小于 20 MB。} inputInvalid{请检查输入内容及长度。} voicePending{有声音更新正在等待确认，请稍候。} voiceUnknown{声音更新结果未知，请在下次通话再调整。} voiceChangeFailed{声音更新失败，当前声音保持原设置。} commandRejected{平台未接受该指令。} notFound{资源不存在或暂不可查询。} protocol{平台响应格式暂不兼容，请保留待核对状态。} characterFieldsIncomplete{请填写名称、人设并选择声音，检查文字是否超过长度限制。} avatarUploadFailed{照片上传失败，原图已保留。请重新提交或在高级设置中重新创建。} avatarImageChanged{照片或账号已切换，请使用当前照片重新提交。} avatarUploadUnknown{照片上传结果未确认，请稍后在高级设置中重新创建。} avatarProcessing{云端形象正在处理中，资料已保存。状态会自动更新，可返回首页查看。} avatarFailed{云端形象处理失败。请在高级设置中重新创建形象，或更换照片。}voiceInvalid{音色与语音模型不匹配，请重新选择。}voiceChangeUnsupported{豆包暂不支持通话中更换音色，请在角色编辑页设置下次通话的声音。}textChatUnsupported{此语音模型暂不支持文字对话，请直接说话或使用快捷动作。} emailInvalid{邮箱格式不正确，请检查。}codeRejected{验证码不正确或已过期，请重新获取。}network{网络连接不上，请检查网络后重试。}serviceNotConfigured{这个安装包没有配置服务地址，暂时无法登录。}internal{服务出了点问题，请稍后重试。}invalidRequest{服务没有接受这次请求，请更新应用后重试。}unsupportedMediaType{服务没有接受这次请求的格式，请更新应用后重试。}refreshRejected{登录已过期，请重新登录。}tooManyCharacters{角色数量已达上限。可以删除不再需要的角色后再创建。}imageTooLarge{照片太大，服务没有接受。请换一张小一点的照片再试。}platformUnavailable{形象服务暂时不可用，请稍后重试。}callActive{有尚未结束的通话，请先在历史记录中核对。}platformBusy{当前全平台通话较多，请稍后再试。}insufficientQuota{通话至少需要一分钟额度，请先充值。}characterNotReady{该角色的形象还在处理中，请稍后再试。}callEnded{通话已结束，无法重新接入。}frameNotAllowed{该指令无法发送，请更新应用后重试。}other{操作未完成，请检查网络或稍后重试。}}",
   "@error": {
     "placeholders": {
       "code": {

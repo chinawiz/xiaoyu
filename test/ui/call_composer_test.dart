@@ -32,13 +32,12 @@ void main() {
     ViduPlatform? platform,
   }) async {
     final signal = _Signal(), store = fake.FakeStore();
+    final gateway = fake.FakeGateway()..defaultSignal = signal;
     final calls = CallCoordinator(
-      api: fake.FakeApi(),
+      gateway: gateway,
       store: store,
-      signalFactory: (_, _) => signal,
       rtcFactory: () => fake.FakeRtc(),
       microphonePermission: () async => true,
-      queryDelays: [],
       platform: platform,
     );
     final fixture = Fixture(callsOverride: calls, platform: platform);
@@ -47,7 +46,13 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await fixture.close();
     });
-    await calls.start(character, fake.credential, 'offline');
+    await calls.start(character, fake.owner);
+    // The service says the platform link is live: commands may go.
+    signal.controller.add({
+      'from': 'backend',
+      'event': 'active',
+      'billing_started_at': '2026-01-01T12:00:00Z',
+    });
     await fixture.pump(tester, route: '/call');
     return (fixture: fixture, signal: signal, store: store);
   }

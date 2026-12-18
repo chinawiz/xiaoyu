@@ -680,7 +680,9 @@ class CallTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      context.s.status(record.phase),
+                      record.endReason != null
+                          ? context.s.endReasonName(record.endReason!)
+                          : context.s.status(record.phase),
                       style: TextStyle(
                         fontSize: 12,
                         color: record.phase == 'failed'
@@ -716,19 +718,31 @@ class HistoryScreen extends ConsumerWidget {
     return AppPage(
       title: s.history,
       body: ref
-          .watch(historyProvider)
+          .watch(historyControllerProvider)
           .when(
             loading: () => const Center(child: AppLoading()),
-            error: (_, _) => Center(child: Text(s.error('storage'))),
-            data: (records) {
+            error: (error, _) => Center(
+              child: Text(
+                s.error(
+                  error is AppFailure && error.code != 'network'
+                      ? error.code
+                      : 'network',
+                ),
+              ),
+            ),
+            data: (view) {
+              final records = view.records;
               if (id == null) {
                 return Builder(
                   builder: (context) {
                     final insets = MediaQuery.paddingOf(context);
+                    final history = ref.read(
+                      historyControllerProvider.notifier,
+                    );
                     return SafeArea(
                       top: false,
                       bottom: false,
-                      child: ListView.builder(
+                      child: ListView(
                         key: const Key('history-list'),
                         padding: EdgeInsets.fromLTRB(
                           16,
@@ -736,22 +750,45 @@ class HistoryScreen extends ConsumerWidget {
                           16,
                           insets.bottom + 32,
                         ),
-                        itemCount: records.isEmpty ? 1 : records.length,
-                        itemBuilder: (context, index) => records.isEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 32,
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    s.noHistory,
-                                    style: const TextStyle(
-                                      color: XiaoyuDesign.muted,
+                        children: records.isEmpty
+                            ? [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 32,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      s.noHistory,
+                                      style: const TextStyle(
+                                        color: XiaoyuDesign.muted,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              )
-                            : CallTile(records[index]),
+                              ]
+                            : [
+                                for (final record in records) CallTile(record),
+                                // Only a page that says an older one exists
+                                // offers the walk; nothing is offered when the
+                                // service has no more.
+                                if (view.canLoadOlder)
+                                  ListTile(
+                                    key: const Key('history-load-older'),
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Center(
+                                      child: Text(
+                                        s.loadOlder,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: XiaoyuDesign.muted,
+                                        ),
+                                      ),
+                                    ),
+                                    onTap: () => unawaited(
+                                      guarded(context, history.loadOlder),
+                                    ),
+                                  ),
+                              ],
                       ),
                     );
                   },
@@ -764,20 +801,33 @@ class HistoryScreen extends ConsumerWidget {
                   section(context, record.character.name),
                   Text(s.status(record.phase)),
                   gap(),
+                  if (record.endReason != null)
+                    Text(s.endReasonName(record.endReason!)),
                   Text(
-                    record.billedSeconds == null || record.creditsCost == null
+                    record.creditsCost != null
+                        ? s.usage(
+                            record.billedSeconds ?? 0,
+                            record.creditsCost!,
+                          )
+                        : record.billedSeconds == null
                         ? s.usagePending
-                        : s.usage(record.billedSeconds!, record.creditsCost!),
+                        : s.usageSeconds(record.billedSeconds!),
                   ),
                   gap(),
                   if (!record.endConfirmed && record.phase != 'failed')
                     Text(
-                      record.liveId == null ? s.unknownCreation : s.endPending,
+                      record.serverCallId == null
+                          ? s.unknownCreation
+                          : s.endPending,
                     ),
-                  if (record.liveId != null)
+                  if (record.serverCallId != null && !record.endConfirmed)
                     AppButton(
-                      onPressed: () =>
-                          guarded(context, () => controller.reconcile(record)),
+                      onPressed: () => guarded(context, () async {
+                        await controller.reconcile(record);
+                        await ref
+                            .read(historyControllerProvider.notifier)
+                            .refresh();
+                      }),
                       child: Text(s.checkStatus),
                     ),
                   section(context, s.chat),
@@ -814,6 +864,9 @@ class HistoryScreen extends ConsumerWidget {
                           return;
                         }
                         await controller.deleteCall(record.id);
+                        await ref
+                            .read(historyControllerProvider.notifier)
+                            .refresh();
                         if (context.mounted) context.pop();
                       }),
                       child: Text(s.delete),

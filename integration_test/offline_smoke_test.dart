@@ -33,6 +33,7 @@ import 'package:xiaoyu/presentation/controllers.dart'
 import 'package:xiaoyu/domain/models.dart';
 import 'package:xiaoyu/domain/voice_catalog.dart';
 import 'package:xiaoyu/domain/call_ports.dart';
+import 'package:xiaoyu/domain/hosted_call.dart';
 import 'package:xiaoyu/ui/integrations/rtc_video_surface.dart';
 
 import '../test/support/fake_hosted_api.dart';
@@ -40,16 +41,50 @@ import '../test/support/offline.dart';
 import '../test/support/preview_audio.dart';
 import '../test/application/call_coordinator_test.dart' as fake;
 
-/// Persisted sessions need distinct platform IDs, just like real creations.
-class _OfflineLiveApi extends fake.FakeApi {
+/// The control channel the simulated calls join: one shared channel whose
+/// sends are all counted, so the test can read them wherever it looks.
+class _SharedSignal implements Signaling {
+  _SharedSignal(this.sends);
+  final List<int> sends;
+  final controller = StreamController<Json>.broadcast();
   @override
-  Future<Json> createLive(Credential credential, Json body) async {
-    final response = await super.createLive(credential, body);
-    return {
-      ...response,
-      'live': {...jsonObject(response['live']), 'id': 'offline-live-$creates'},
-    };
+  Stream<Json> get events => controller.stream;
+  @override
+  Future<void> connect() async {}
+  @override
+  void send(int type, Json payload) => sends.add(type);
+  @override
+  Future<void> close() async {}
+}
+
+/// The hosted call chain as the smoke test plays it: every creation mints its
+/// own call id (one row per call, like real creations), and every channel
+/// attach answers with the shared one.
+class _OfflineGateway extends fake.FakeGateway {
+  int creates = 0;
+  final _SharedSignal signal;
+  _OfflineGateway(this.signal);
+  @override
+  Future<CallOpening> open({
+    required String characterId,
+    required String idempotencyKey,
+  }) async {
+    creates++;
+    openingAnswer = CallOpening(
+      callId: 'srv-offline-$creates',
+      status: CallStatuses.prepared,
+      rtc: fake.rtcFacts,
+      ticket: 'offline-ticket-$creates',
+      ticketExpiresAt: DateTime.now().toUtc().add(const Duration(seconds: 60)),
+      deadlineAt: null,
+      createdAt: DateTime.now().toUtc(),
+      repeated: false,
+    );
+    return super.open(characterId: characterId, idempotencyKey: idempotencyKey);
   }
+
+  @override
+  Future<Signaling> control(String callId, String ticket) async => signal;
 }
 
 /// Lets the artwork finish loading in real time, however slow the machine is,
@@ -186,16 +221,21 @@ void main() {
         contains(status),
       ); // Read only: never requests or resets permission.
       final hostedApi = FakeHostedApi();
-      final signal = fake.FakeSignal(),
-          rtc = fake.FakeRtc()..firstFrame = false,
-          live = _OfflineLiveApi();
+      final offlineSends = <int>[];
+      final signal = _SharedSignal(offlineSends);
+      // A released engine cannot serve the next call, so the factory mints a
+      // fresh one; the variable keeps pointing at whichever session is live,
+      // so the test feeds media to the call that is actually running.
+      var rtc = fake.FakeRtc()..firstFrame = false;
+      final gateway = _OfflineGateway(signal);
       final coordinator = CallCoordinator(
-        api: live,
+        gateway: gateway,
         store: DriftCallStore(local),
-        signalFactory: (_, _) => signal.closed ? fake.FakeSignal() : signal,
-        rtcFactory: () => rtc.disposals > 0 ? fake.FakeRtc() : rtc,
+        rtcFactory: () {
+          if (rtc.disposals > 0) rtc = fake.FakeRtc()..firstFrame = false;
+          return rtc;
+        },
         microphonePermission: () async => true,
-        queryDelays: [],
       );
       // Signed in on the hosted service, as everybody who reaches the app's pages is;
       // the service itself is a fake, so nothing leaves the device.
@@ -377,7 +417,7 @@ void main() {
       );
       await tester.drag(carousel, const Offset(500, 0));
       await tester.pumpAndSettle();
-      expect(live.creates, 0);
+      expect(gateway.creates, 0);
       await tester.drag(
         find.byType(ListView).hitTestable().first,
         const Offset(0, -180),
@@ -408,7 +448,7 @@ void main() {
             to,
           );
           expect(container.read(routerProvider).state.uri.path, '/');
-          expect(live.creates, 0);
+          expect(gateway.creates, 0);
         }
 
         await dragTab(0, 1);
@@ -523,6 +563,10 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      // iOS bouncy physics keeps the list moving after the drag, and a tap
+      // during the ballistic phase lands on the scrollable's IgnorePointer
+      // and never reaches the button. Let the list come to rest first.
+      await tester.pumpAndSettle();
       await tester.tap(submitPhoto);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/');
@@ -552,7 +596,7 @@ void main() {
       expect(preparedPhoto.assetStatus, AssetStatuses.success);
       // The kept image never uploads twice, and no call was created.
       expect(hostedApi.imageUploads, hasLength(1));
-      expect(live.creates, 0);
+      expect(gateway.creates, 0);
       // Reopen a saved processing snapshot after the cloud has already finished.
       // Home must reconcile it without another submit, upload or live creation.
       final beforeHomeQuery = hostedApi.statusQueries.length;
@@ -572,7 +616,7 @@ void main() {
       );
       expect(hostedApi.statusQueries.length, greaterThan(beforeHomeQuery));
       expect(hostedApi.imageUploads, hasLength(1));
-      expect(live.creates, 0);
+      expect(gateway.creates, 0);
       await capture('avatar-sync-ready');
       unawaited(container.read(routerProvider).push('/edit/${character.id}'));
       await capture('editor');
@@ -624,9 +668,9 @@ void main() {
       expect(savedVoice.voice.provider, VoiceProvider.doubao);
       expect(savedVoice.voice.id, 'zh_female_vv_uranus_bigtts');
       expect(
-        live.creates,
+        gateway.creates,
         0,
-      ); // Choosing and saving a voice never creates a live.
+      ); // Choosing and saving a voice never creates a call.
       unawaited(router.push('/edit/${character.id}'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('choose-voice')));
@@ -634,8 +678,14 @@ void main() {
       await capture('editor-voice-saved');
       await back();
       await tester.pumpAndSettle();
-      await coordinator.start(character, fake.credential, profile);
+      await coordinator.start(character, 'offline-user');
       expect(coordinator.snapshot.phase, CallPhase.joining);
+      // The service brings the platform link up itself and says so.
+      signal.controller.add({
+        'from': 'backend',
+        'event': 'active',
+        'billing_started_at': '2026-01-01T12:00:00Z',
+      });
       container.read(routerProvider).go('/call');
       await capture('connecting');
       expect(await WakelockPlus.enabled, isTrue);
@@ -664,11 +714,11 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('chat-send')));
       await tester.pumpAndSettle();
-      expect(signal.sent.last, 102);
+      expect(offlineSends.last, 102);
       await tester.tap(find.byKey(const Key('quick-action-heart')));
       await tester.pumpAndSettle();
-      expect(signal.sent.last, 101);
-      final sentBeforeCategory = signal.sent.length;
+      expect(offlineSends.last, 101);
+      final sentBeforeCategory = offlineSends.length;
       await tester.ensureVisible(find.byKey(const Key('quick-category-food')));
       await tester.tap(find.byKey(const Key('quick-category-food')));
       await capture('call-food');
@@ -676,7 +726,7 @@ void main() {
         find.byKey(const Key('quick-action-watermelon')).hitTestable(),
         findsOneWidget,
       );
-      expect(signal.sent.length, sentBeforeCategory);
+      expect(offlineSends.length, sentBeforeCategory);
       await tester.ensureVisible(
         find.byKey(const Key('quick-category-common')),
       );
@@ -714,7 +764,22 @@ void main() {
       expect(coordinator.snapshot.phase, CallPhase.ended);
       await tester.pumpAndSettle();
       expect(await WakelockPlus.enabled, isFalse);
-      await coordinator.start(character, fake.credential, profile);
+      await coordinator.start(character, 'offline-user');
+      signal.controller.add({
+        'from': 'backend',
+        'event': 'active',
+        'billing_started_at': '2026-01-01T12:00:01Z',
+      });
+      // The fresh engine answers with its own media, as the first call's did:
+      // connected waits for the backend's active plus every media callback.
+      rtc.controller.add(
+        const RtcUpdate(video: RemoteVideo('offline-room', 7)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      rtc.controller.add(const RtcUpdate(firstFrame: true));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
       final backgroundCallId = coordinator.snapshot.callId;
       expect(
         coordinator.snapshot.phase,
@@ -743,7 +808,11 @@ void main() {
         (await local.watchCalls().first)
             .firstWhere((row) => row.id == backgroundCallId)
             .endReason,
-        'app_background',
+        // POST /end carries no client reason on the wire, so the service
+        // records its own (END-01 for a caller hangup) and that word is the
+        // cross-device truth the row adopts; app_background was only the
+        // provisional local label until the settlement answer arrived.
+        'user_end',
       );
       binding.reportData = {
         ...?binding.reportData,

@@ -1,4 +1,5 @@
 import 'hosted_account.dart';
+import 'hosted_call.dart';
 import 'hosted_character.dart';
 import 'voice_catalog.dart';
 
@@ -40,6 +41,10 @@ class AppConfig {
 
 /// The hosted service as the app uses it.
 abstract class HostedApi {
+  /// The address this client talks to. Empty when the build names no service;
+  /// the WebSocket control channel joins there.
+  String get baseUrl;
+
   /// Asks the service to send a verification code. It answers the same way whether or not
   /// it sent one, so the caller cannot tell whether the address was invited.
   Future<void> requestCode(String email);
@@ -111,6 +116,44 @@ abstract class HostedApi {
 
   /// The realtime voice catalog with its version (VOICE-01, PLAN.md 第 231 行).
   Future<VoiceCatalogSnapshot> voices(String accessToken);
+
+  // The calls half of the service, as the reviewed contract spells it
+  // (contracts/openapi.yaml, 通话 group). Creating is billable and is never
+  // retried by the client (CALL-15); the idempotency key belongs to whoever
+  // submits it.
+
+  /// Creates one call and answers it with its RTC join facts and, on a fresh
+  /// creation, the one-time control-channel ticket.
+  Future<CallOpening> createCall(
+    String accessToken, {
+    required String characterId,
+    required String idempotencyKey,
+  });
+
+  /// Reads one call's state and settlement back (GET /v1/calls/{id}).
+  Future<CallStatus> callDetail(String accessToken, String callId);
+
+  /// Hangs the call up (POST /v1/calls/{id}/end, END-01). Idempotent.
+  Future<CallStatus> endCall(String accessToken, String callId);
+
+  /// Mints a fresh one-time control-channel ticket (CALL-19). Refuses with
+  /// `callEnded` when the call has no channel to come back to.
+  Future<CallTicket> callTicket(String accessToken, String callId);
+
+  /// One page of a call's transcript, ascending by sequence (CALL-12).
+  Future<List<CallTranscript>> callMessages(
+    String accessToken,
+    String callId, {
+    int? after,
+    int? limit,
+  });
+
+  /// The account's call history, newest first, one page at a time.
+  Future<CallHistoryPage> callHistory(
+    String accessToken, {
+    DateTime? before,
+    int? limit,
+  });
 }
 
 /// Who the app acts for on the hosted service, and how its calls carry the

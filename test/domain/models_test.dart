@@ -21,11 +21,12 @@ void main() {
       officialRoleId: 'official',
     );
     expect(Character.fromJson(changed.toJson()).toJson(), changed.toJson());
-    final session = buildSession(changed, 'profile');
-    expect(session['avatar']['persona'], c.persona);
-    expect(session['avatar']['greeting_instruction'], 'hello');
-    expect(session['memory_retrieval']['agent_id'], c.id);
-    expect(encodeJson({'a': 1}), '{"a":1}');
+    // The session body itself is the service's to assemble now; what the app
+    // owes it is a character whose fields survive the round trip whole.
+    validateCharacterDetails(changed);
+    expect(changed.greeting, 'hello');
+    expect(changed.id, c.id);
+    expect(changed.persona, c.persona);
   });
   test('invalid lengths reject without truncating user data', () {
     for (final bad in [
@@ -34,17 +35,11 @@ void main() {
       c.copyWith(persona: 'a' * 50001),
       c.copyWith(greeting: 'a' * 201),
       c.copyWith(voice: ''),
-      c.copyWith(assetStatus: 'failed'),
     ]) {
-      expect(() => buildSession(bad, 'profile'), throwsA(isA<AppFailure>()));
+      expect(() => validateCharacterDetails(bad), throwsA(isA<AppFailure>()));
     }
-    expect(
-      buildSession(
-        c.copyWith(persona: 'a' * 50000),
-        'profile',
-      )['avatar']['persona'].length,
-      50000,
-    );
+    // A 50,000-character persona is accepted as written, never trimmed.
+    validateCharacterDetails(c.copyWith(persona: 'a' * 50000));
   });
   test('call snapshots preserve readiness and identity when updating', () {
     final s =
@@ -54,7 +49,7 @@ void main() {
           phase: CallPhase.joining,
         ).copyWith(
           phase: CallPhase.connected,
-          liveId: 'live',
+          serverCallId: 'srv-call',
           controlReady: true,
           joined: true,
           published: true,
@@ -66,10 +61,13 @@ void main() {
           error: 'network',
           readyAt: DateTime.utc(2026),
           voice: 'Cherry',
+          endReason: 'user_end',
         );
     final copy = s.copyWith();
     expect(copy.active && copy.interactive, isTrue);
     expect(copy.callId, 'call');
+    expect(copy.serverCallId, 'srv-call');
+    expect(copy.endReason, 'user_end');
     expect(copy.video!.uid, 1);
     expect(copy.voice, 'Cherry');
     expect(copy.muted, isTrue);

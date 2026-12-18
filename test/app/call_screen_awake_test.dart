@@ -11,9 +11,8 @@ import '../support/fixture.dart';
 class _Calls extends CallCoordinator {
   _Calls()
     : super(
-        api: fake.FakeApi(),
+        gateway: fake.FakeGateway(),
         store: fake.FakeStore(),
-        signalFactory: (_, _) => fake.FakeSignal(),
         rtcFactory: fake.FakeRtc.new,
         microphonePermission: () async => true,
       );

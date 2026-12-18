@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xiaoyu/domain/models.dart';
 import 'package:xiaoyu/domain/voice_catalog.dart';
 import 'package:xiaoyu/application/call_coordinator.dart';
+import 'package:xiaoyu/domain/hosted_call.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 import 'package:xiaoyu/ui/call_history.dart';
 import 'package:xiaoyu/ui/integrations/rtc_video_surface.dart';
@@ -36,18 +37,24 @@ void main() {
     'sound button toggles playback directly and header shares one glass',
     (tester) async {
       final rtc = fake.FakeRtc();
+      final signal = fake.FakeSignal();
+      final gateway = fake.FakeGateway()..defaultSignal = signal;
       final call = CallCoordinator(
-        api: fake.FakeApi(),
+        gateway: gateway,
         store: fake.FakeStore(),
-        signalFactory: (_, _) => fake.FakeSignal(),
         rtcFactory: () => rtc,
         microphonePermission: () async => true,
-        queryDelays: [],
       );
       final fixture = Fixture(callsOverride: call);
       await fixture.open();
       addTearDown(fixture.close);
-      await call.start(fake.character, fake.credential, 'offline');
+      await call.start(fake.character, fake.owner);
+      // The service brings the platform link up itself and says so.
+      signal.controller.add({
+        'from': 'backend',
+        'event': 'active',
+        'billing_started_at': '2026-01-01T12:00:00Z',
+      });
       await fixture.pump(tester, route: '/call');
       final capsule = find.byKey(const Key('call-status'));
       expect(tester.widget(capsule), isA<LiquidGlassLens>());
@@ -155,15 +162,17 @@ void main() {
       tester,
     ) async {
       final rtc = fake.FakeRtc()..releaseGate = Completer<void>();
-      final api = fake.FakeApi()..queryFails = true;
+      final gateway = fake.FakeGateway();
       final signal = fake.FakeSignal();
+      gateway
+        ..defaultSignal = signal
+        // The service cannot be asked about the settlement right now.
+        ..finishFailures.add(const AppFailure('forbidden'));
       final call = CallCoordinator(
-        api: api,
+        gateway: gateway,
         store: fake.FakeStore(),
-        signalFactory: (_, _) => signal,
         rtcFactory: () => rtc,
         microphonePermission: () async => true,
-        queryDelays: [],
       );
       final fixture = Fixture(callsOverride: call);
       await fixture.open();
@@ -173,7 +182,7 @@ void main() {
         await tester.pumpAndSettle();
         await fixture.close();
       });
-      await call.start(fake.character, fake.credential, 'offline');
+      await call.start(fake.character, fake.owner);
       await fixture.pump(tester, route: source == 'root' ? '/' : source);
       final router = fixture.container.read(routerProvider);
       if (source == 'root') {
@@ -201,7 +210,7 @@ void main() {
         reason: 'Returning does not claim billing was confirmed',
       );
       expect(signal.sent.where((type) => type == 5), hasLength(1));
-      expect(api.creates, 1);
+      expect(gateway.openRequests, hasLength(1));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -210,25 +219,29 @@ void main() {
   testWidgets(
     'cancel returns while a late creation still belongs to the coordinator',
     (tester) async {
-      final api = fake.FakeApi()..pending = Completer<Json>();
+      final gateway = fake.FakeGateway();
       final signal = fake.FakeSignal();
+      gateway
+        ..defaultSignal = signal
+        // The service is slow to answer this billable creation.
+        ..gate = Completer<CallOpening>();
       final rtc = fake.FakeRtc();
       final call = CallCoordinator(
-        api: api,
+        gateway: gateway,
         store: fake.FakeStore(),
-        signalFactory: (_, _) => signal,
         rtcFactory: () => rtc,
         microphonePermission: () async => true,
-        queryDelays: [],
       );
       final fixture = Fixture(callsOverride: call);
       await fixture.open();
       addTearDown(() async {
-        if (!api.pending!.isCompleted) api.pending!.complete(fake.created);
+        if (!gateway.gate!.isCompleted) {
+          gateway.gate!.complete(gateway.openingAnswer);
+        }
         await fixture.close();
       });
       await fixture.pump(tester);
-      final starting = call.start(fake.character, fake.credential, 'offline');
+      final starting = call.start(fake.character, fake.owner);
       unawaited(fixture.container.read(routerProvider).push('/call'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('call-loading')), findsOneWidget);
@@ -236,14 +249,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CallScreen), findsNothing);
       expect(call.snapshot.phase, CallPhase.ending);
-      api.pending!.complete(fake.created);
+      gateway.gate!.complete(gateway.openingAnswer);
       for (var i = 0; i < 20 && call.snapshot.active; i++) {
         await tester.pump(const Duration(seconds: 1));
       }
       await starting;
       expect(call.snapshot.phase, CallPhase.ended);
       expect(rtc.joins, 0);
-      expect(signal.sent, [5]);
+      // No channel was ever joined, so there is no hangup frame: the service
+      // is asked to end the call it created, exactly once.
+      expect(signal.sent, isEmpty);
+      expect(gateway.finishCalls, ['srv-call-1']);
       await tester.pumpWidget(const SizedBox());
     },
   );

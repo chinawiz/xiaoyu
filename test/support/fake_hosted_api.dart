@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:xiaoyu/domain/hosted_account.dart';
+import 'package:xiaoyu/domain/hosted_call.dart';
 import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/domain/hosted_ports.dart';
 import 'package:xiaoyu/domain/models.dart';
@@ -9,6 +10,9 @@ import 'package:xiaoyu/domain/voice_catalog.dart';
 /// A hosted service that answers from a script and records what the app asked of it.
 /// Tokens here are made up and only ever meet fakes.
 class FakeHostedApi implements HostedApi {
+  @override
+  final String baseUrl = 'https://service.test';
+
   final codeRequests = <String>[];
   final signInCalls = <(String, String)>[];
   final refreshCalls = <String>[];
@@ -315,5 +319,142 @@ class FakeHostedApi implements HostedApi {
     voicesQueries.add(accessToken);
     if (voicesFailure case final failure?) throw failure;
     return voiceCatalog;
+  }
+
+  // The calls half (M4). The fake answers from the scripted fields below and
+  // records what was asked, so a test can see the idempotency key that went out
+  // and hand back whichever refusal or replay it needs.
+
+  /// What `createCall` was asked, in order: character id and idempotency key.
+  final createCallRequests = <(String, String)>[];
+
+  /// What `createCall` answers once set; cleared after one call.
+  Object? createCallFailure;
+
+  /// The opening `createCall` answers with.
+  CallOpening opening = CallOpening(
+    callId: 'call-1',
+    status: CallStatuses.prepared,
+    rtc: const {
+      'app_id': 'fake-app',
+      'channel_id': 'fake-channel',
+      'user_id': 'fake-user',
+      'token': 'fake-rtc-token',
+    },
+    ticket: 'fake-ticket',
+    ticketExpiresAt: DateTime.now().toUtc().add(const Duration(seconds: 60)),
+    deadlineAt: null,
+    createdAt: DateTime.now().toUtc(),
+    repeated: false,
+  );
+
+  /// What `callDetail` and `endCall` answer with.
+  CallStatus callStatus = CallStatus(
+    callId: 'call-1',
+    characterId: 'srv-role-1',
+    status: CallStatuses.settled,
+    createdAt: DateTime.now().toUtc(),
+    endReason: 'user_end',
+    billedSeconds: 30,
+    deductedSeconds: 30,
+    uncoveredSeconds: 0,
+  );
+
+  /// What the detail and end calls fail with, once set.
+  Object? callStatusFailure;
+
+  /// The call ids the detail and end calls were asked about, in order.
+  final statusCalls = <String>[];
+  final finishCalls = <String>[];
+
+  /// What `callTicket` answers with, and what it fails with once set.
+  CallTicket ticket = CallTicket(
+    ticket: 'fake-ticket-2',
+    expiresAt: DateTime.now().toUtc().add(const Duration(seconds: 60)),
+  );
+  Object? ticketFailure;
+  final ticketRequests = <String>[];
+
+  /// What `callMessages` answers with, and what it fails with once set.
+  List<CallTranscript> transcripts = const [];
+  Object? messagesFailure;
+  final messageRequests = <(String, int?, int?)>[];
+
+  /// What `callHistory` answers with, and what it fails with once set.
+  CallHistoryPage historyPage = const CallHistoryPage(
+    calls: [],
+    nextCursor: null,
+  );
+  Object? historyFailure;
+  final historyRequests = <(DateTime?, int?)>[];
+
+  @override
+  Future<CallOpening> createCall(
+    String accessToken, {
+    required String characterId,
+    required String idempotencyKey,
+  }) async {
+    authorizedCalls.add(accessToken);
+    createCallRequests.add((characterId, idempotencyKey));
+    if (createCallFailure case final failure?) {
+      createCallFailure = null;
+      throw failure;
+    }
+    return opening;
+  }
+
+  @override
+  Future<CallStatus> callDetail(String accessToken, String callId) async {
+    authorizedCalls.add(accessToken);
+    statusCalls.add(callId);
+    if (callStatusFailure case final failure?) throw failure;
+    return callStatus;
+  }
+
+  @override
+  Future<CallStatus> endCall(String accessToken, String callId) async {
+    authorizedCalls.add(accessToken);
+    finishCalls.add(callId);
+    if (callStatusFailure case final failure?) {
+      callStatusFailure = null;
+      throw failure;
+    }
+    return callStatus;
+  }
+
+  @override
+  Future<CallTicket> callTicket(String accessToken, String callId) async {
+    authorizedCalls.add(accessToken);
+    ticketRequests.add(callId);
+    if (ticketFailure case final failure?) {
+      ticketFailure = null;
+      throw failure;
+    }
+    return ticket;
+  }
+
+  @override
+  Future<List<CallTranscript>> callMessages(
+    String accessToken,
+    String callId, {
+    int? after,
+    int? limit,
+  }) async {
+    authorizedCalls.add(accessToken);
+    messageRequests.add((callId, after, limit));
+    if (messagesFailure case final failure?) throw failure;
+    return transcripts;
+  }
+
+  @override
+  Future<CallHistoryPage> callHistory(
+    String accessToken, {
+    DateTime? before,
+    int? limit,
+  }) async {
+    authorizedCalls.add(accessToken);
+    historyRequests.add((before, limit));
+    if (historyFailure case final failure?) throw failure;
+    return historyPage;
   }
 }

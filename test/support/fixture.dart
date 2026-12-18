@@ -32,6 +32,15 @@ import 'package:xiaoyu/l10n/generated/app_localizations.dart';
 import 'fake_hosted_api.dart';
 import 'offline.dart';
 
+/// The history page's answer, as the fixture scripts it: the records stand in
+/// for what the service's pages would carry.
+class _ScriptedHistory extends HistoryController {
+  _ScriptedHistory(this.view);
+  final HistoryView view;
+  @override
+  Future<HistoryView> build() async => view;
+}
+
 const companion = domain.Character(
   id: 'fixture-character',
   name: '小遇',
@@ -227,32 +236,41 @@ class Fixture {
                 ? const Stream<List<HostedCharacter>>.empty()
                 : Stream.error(const domain.AppFailure('storage')),
           ),
-        historyProvider.overrideWith(
-          (ref) => Stream.value(
-            empty
-                ? []
-                : [
-                    for (var index = 0; index < historyCount; index++)
-                      CallRecord(
-                        id: index == 0
-                            ? 'offline-history'
-                            : 'offline-history-$index',
-                        character: companion,
-                        phase: 'ended',
-                        createdAt: DateTime.utc(
-                          2026,
-                          1,
-                          1,
-                          12,
-                        ).subtract(Duration(hours: index)),
-                        endConfirmed: true,
-                        credentialId: 'offline-account',
-                        billedSeconds: 12,
-                        creditsCost: '18',
-                      ),
-                  ],
+        if (state != 'loading' && state != 'error')
+          historyControllerProvider.overrideWith(
+            () => _ScriptedHistory(
+              HistoryView(
+                records: empty
+                    ? const []
+                    : [
+                        for (var index = 0; index < historyCount; index++)
+                          CallRecord(
+                            id: index == 0
+                                ? 'offline-history'
+                                : 'offline-history-$index',
+                            character: companion,
+                            phase: 'ended',
+                            createdAt: DateTime.utc(
+                              2026,
+                              1,
+                              1,
+                              12,
+                            ).subtract(Duration(hours: index)),
+                            endConfirmed: true,
+                            ownerId: 'offline-account',
+                            serverCallId: index == 0
+                                ? 'srv-offline-history'
+                                : 'srv-offline-history-$index',
+                            serverStatus: 'settled',
+                            billedSeconds: 12,
+                            deductedSeconds: 12,
+                            uncoveredSeconds: 0,
+                          ),
+                      ],
+                canLoadOlder: false,
+              ),
+            ),
           ),
-        ),
         messagesProvider.overrideWith(
           (ref, id) => Stream.value(
             empty

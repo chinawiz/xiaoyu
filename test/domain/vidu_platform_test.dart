@@ -84,20 +84,20 @@ void main() {
       'code',
       'voiceInvalid',
     );
-    expect(() => buildSession(global, 'profile'), throwsA(invalid));
+    // The call session is the service's to assemble now; what the app owes it
+    // is a voice that is valid in its own environment, checked before the
+    // paid creation goes out.
+    expect(() => validateCharacterDetails(global), throwsA(invalid));
     expect(
-      () => buildSession(domestic, 'profile', platform: ViduPlatform.intl),
+      () => validateCharacterDetails(domestic, platform: ViduPlatform.intl),
       throwsA(invalid),
     );
     expect(
-      buildSession(
-        global,
-        'profile',
-        platform: ViduPlatform.intl,
-      )['avatar']['voice'],
-      overseas,
+      () => validateCharacterDetails(global, platform: ViduPlatform.intl),
+      returnsNormally,
+      reason: 'a global voice is valid globally',
     );
-    expect(buildSession(domestic, 'profile')['avatar']['voice'], mainland);
+    expect(() => validateCharacterDetails(domestic), returnsNormally);
     expect(
       isCompatibleVoice(
         VoiceProvider.qwenOmni,

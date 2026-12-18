@@ -15,6 +15,7 @@ nameOverrides:
     "登录": Auth
     "账号": Account
     "角色": Character
+    "通话": Call
 
 enums:
   # A newer service may refuse with a code this build has never heard of. Reading such

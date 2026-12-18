@@ -75,6 +75,30 @@ class Calls extends Table {
   DateTimeColumn get localReleasedAt => dateTime().nullable()();
   IntColumn get billedSeconds => integer().nullable()();
   TextColumn get creditsCost => text().nullable()();
+
+  /// The key this client submitted with POST /v1/calls (CALL-15). A creation
+  /// whose answer never arrived may be presented again under the same key —
+  /// the service answers with the call it already made, never a second one.
+  /// A lost creation is never retried under a new key.
+  TextColumn get idempotencyKey => text().nullable()();
+
+  /// The service's id for the call. The control channel and every call API
+  /// address the call by it; the service mints it, the client only records it.
+  TextColumn get serverCallId => text().nullable()();
+
+  /// The service's status word as reconciliation last saw it (DESIGN §5.2).
+  TextColumn get serverStatus => text().nullable()();
+
+  /// The platform's own words for a platform end, when it gave any (END-07).
+  TextColumn get viduEndReason => text().nullable()();
+
+  /// The settlement: what the account paid and what the operator covered
+  /// (QUOTA-05/06). `billedSeconds` above holds the platform's own count.
+  IntColumn get deductedSeconds => integer().nullable()();
+  IntColumn get uncoveredSeconds => integer().nullable()();
+
+  /// The single-call deadline the service set at billing start (DESIGN §5.4).
+  DateTimeColumn get deadlineAt => dateTime().nullable()();
   @override
   Set<Column> get primaryKey => {id};
   @override
@@ -101,7 +125,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'xiaoyu'));
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
@@ -110,6 +134,20 @@ class AppDatabase extends _$AppDatabase {
       // cache alongside them (PRD UPD-02/V2: no old data is rewritten or
       // dropped — the old rows stay readable for the version that made them).
       if (from < 2) await m.createTable(hostedCharacters);
+      // v3 lets the calls table carry the hosted call chain: the idempotency
+      // key a creation went out under, the service's own id and status word,
+      // and the settlement numbers the detail answers bring. Every new column
+      // is nullable, so the rows a pre-hosted version wrote stay exactly as
+      // they were.
+      if (from < 3) {
+        await m.addColumn(calls, calls.idempotencyKey);
+        await m.addColumn(calls, calls.serverCallId);
+        await m.addColumn(calls, calls.serverStatus);
+        await m.addColumn(calls, calls.viduEndReason);
+        await m.addColumn(calls, calls.deductedSeconds);
+        await m.addColumn(calls, calls.uncoveredSeconds);
+        await m.addColumn(calls, calls.deadlineAt);
+      }
     },
     beforeOpen: (_) async => customStatement('PRAGMA foreign_keys = ON'),
   );

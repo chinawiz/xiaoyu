@@ -22,6 +22,8 @@ void main() {
       final controller = fixture.container.read(controllerProvider);
       secure.reads.clear();
 
+      // A pre-hosted row names no call of the service's: there is nothing to
+      // ask, and no Vidu key is read to ask with (PRD D-12).
       await expectLater(
         controller.reconcile(
           CallRecord(
@@ -30,15 +32,30 @@ void main() {
             phase: 'pending',
             createdAt: DateTime.utc(2026, 1, 1),
             endConfirmed: false,
-            credentialId: 'old-account',
+            ownerId: 'old-account',
             liveId: 'live-old',
           ),
         ),
-        throwsA(isA<AppFailure>().having((e) => e.code, 'code', 'missingKey')),
+        throwsA(isA<AppFailure>().having((e) => e.code, 'code', 'notFound')),
       );
 
-      // The service holds the key now (PRD D-12); nothing here may send one.
       expect(secure.reads, isEmpty);
+      // A hosted record does reach the service, through its call id.
+      await controller.reconcile(
+        CallRecord(
+          id: 'srv-call-1',
+          character: companion,
+          phase: 'pending',
+          createdAt: DateTime.utc(2026, 1, 1),
+          endConfirmed: false,
+          ownerId: 'user-1',
+          serverCallId: 'srv-call-1',
+        ),
+      );
+      expect(
+        (fixture.app.calls as SpyCalls).asked.single,
+        'srv-call-1 against srv-call-1',
+      );
       expect(tester.takeException(), isNull);
     },
   );

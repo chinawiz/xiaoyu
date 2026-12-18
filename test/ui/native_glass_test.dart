@@ -168,20 +168,22 @@ void main() {
   );
 
   testWidgets(
-    'a ready companion taps to the call notice while calls have no key',
+    'a ready companion taps to the native cost dialog before a call',
     (tester) async {
+      // A call is made on the hosted account; the cost notice is the native
+      // glass dialog, and declining it leaves home without a call on the wire.
       final fixture = Fixture();
       await fixture.open();
       addTearDown(fixture.close);
       await fixture.pump(tester);
-      // Calls still reach the platform with a key of the user's own, which this
-      // version has no way to enter; the service carries them from M4. Until
-      // then a ready companion cannot start one, whatever its picture says.
       await tester.tap(find.byKey(Key('character-image-${companion.id}')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('此功能当前版本还不能用'), findsOneWidget);
+      expect(find.byType(LiquidGlassAlertDialog), findsOneWidget);
+      await tester.tap(find.text('取消').hitTestable());
+      await tester.pumpAndSettle();
       expect(find.byType(LiquidGlassAlertDialog), findsNothing);
       expect(fixture.container.read(routerProvider).state.uri.path, '/');
+      expect(fixture.app.calls.snapshot.active, isFalse);
       await tester.pumpWidget(const SizedBox());
     },
   );

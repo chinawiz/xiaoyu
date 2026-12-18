@@ -16,6 +16,8 @@ tags:
     description: 当前登录的账号、这次登录、运行配置和额度。
   - name: 角色
     description: 角色与形象。完整角色配置以服务端为准，客户端缓存展示。
+  - name: 通话
+    description: 发起通话与通话历史。通话中实时信令走独立的 WebSocket 通道。
 
 security:
   - bearerAuth: []
@@ -632,6 +634,274 @@ paths:
         '500':
           $ref: '#/components/responses/Internal'
 
+  /v1/calls:
+    post:
+      tags: [通话]
+      operationId: createCall
+      summary: 发起通话
+      description: |
+        创建一路通话（CALL-15）。请求体带客户端生成的 `idempotency_key`；创建请求
+        不自动重试，同一账号同一幂等键重复提交返回同一通通话（HTTP 200），
+        不会二次创建。同一账号同时只允许一路未结束的通话（QUOTA-07）。
+
+        服务端按以下顺序校验，命中即拒绝：角色属于当前账号且形象已就绪；该账号
+        没有未结束的通话（否则 409 `callActive`）；全平台活动通话未达上限
+        （默认 5，达到时 429 `platformBusy`）；可用额度不少于 60 秒（否则
+        400 `insufficientQuota`）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallCreateRequest'
+      responses:
+        '201':
+          description: 通话已创建。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '200':
+          description: 同一幂等键的重复提交，返回已存在的同一通通话。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          description: 请求有问题。`characterNotReady` 表示角色存在但形象未就绪，不能发起通话；`insufficientQuota` 表示可用额度不足 60 秒（QUOTA-02）。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalidRequest:
+                  value: { error: invalidRequest }
+                characterNotReady:
+                  value: { error: characterNotReady }
+                insufficientQuota:
+                  value: { error: insufficientQuota }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 通话不存在或不属于本账号。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '409':
+          description: 该账号已有一路未结束的通话（不同幂等键的再次发起）。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: callActive }
+        '429':
+          description: 全平台活动通话已达上限（QUOTA-08），稍后重试；服务端不排队。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: platformBusy }
+        '500':
+          $ref: '#/components/responses/Internal'
+    get:
+      tags: [通话]
+      operationId: listCalls
+      summary: 通话历史
+      description: |
+        当前账号的通话记录，按创建时间倒序分页。`before` 为上一页响应里
+        `next_cursor` 的值（不包含），首次请求不传；`next_cursor` 为 null 表示
+        没有更早的通话。换设备登录后同一账号看到同一份历史（M4 验收）。
+      parameters:
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: 只返回创建时间早于该时刻的通话。
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: 单页条数，默认 20，上限 100，超出按上限。
+      responses:
+        '200':
+          description: 一页通话记录。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/calls/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: 通话标识，来自创建或历史响应。
+    get:
+      tags: [通话]
+      operationId: getCall
+      summary: 通话详情
+      description: |
+        一路通话的完整状态：状态、结束原因、计费秒数、未覆盖秒数。结算完成后
+        `billed_seconds` 才有值（QUOTA-05：以 Vidu 返回的数字为准）。
+      responses:
+        '200':
+          description: 通话详情。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 通话不存在或不属于本账号。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/calls/{id}/end:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: 通话标识，来自创建或历史响应。
+    post:
+      tags: [通话]
+      operationId: endCall
+      summary: 结束通话
+      description: |
+        主动挂断（END-01）。幂等：对同一通通话重复调用返回同一结果，不会二次结算；
+        对已经结束的通话调用也返回该通话的当前状态。服务端随后向 Vidu 查询实际
+        计费秒数并结算（QUOTA-05），客户端从通话详情读取最终计费。
+      responses:
+        '200':
+          description: 通话已进入结束流程，返回其当前状态。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 通话不存在或不属于本账号。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/calls/{id}/ticket:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: 通话标识，来自创建或历史响应。
+    post:
+      tags: [通话]
+      operationId: newCallTicket
+      summary: 申请新的通话凭证
+      description: |
+        控制通道断开后 15 秒内重连时使用（CALL-19）。新凭证一次性、60 秒有效，
+        签发后旧凭证作废。通话已结束（settled/failed）时返回 409 `callEnded`。
+      responses:
+        '200':
+          description: 新的通话凭证。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallTicket'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 通话不存在或不属于本账号。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '409':
+          description: 通话已经结束，无通道可回。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: callEnded }
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /v1/calls/{id}/messages:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: 通话标识，来自创建或历史响应。
+    get:
+      tags: [通话]
+      operationId: listCallMessages
+      summary: 通话的对话内容
+      description: |
+        通话中的实时转写（CALL-12），按序号升序分页返回，已按服务端存储解密。
+        `after` 为上一页最后一条的 `seq`（不包含），首次请求不传；`next_cursor`
+        是下一页的 `after` 值，为 null 表示没有更多。
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+          description: 只返回 seq 大于该值的转写。
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: 单页条数，默认 100，上限 500，超出按上限。
+      responses:
+        '200':
+          description: 一页转写。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallMessages'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 通话不存在或不属于本账号。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: { error: notFound }
+        '500':
+          $ref: '#/components/responses/Internal'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -714,6 +984,11 @@ components:
             - tooManyCharacters
             - imageTooLarge
             - platformUnavailable
+            - characterNotReady
+            - insufficientQuota
+            - callActive
+            - platformBusy
+            - callEnded
             - internal
 
     CodeRequest:
@@ -1196,3 +1471,164 @@ components:
           type: string
           format: uuid
           description: 换绑本账号的形象资产（CHAR-12 换图后由新资产接入）。
+
+    CallCreateRequest:
+      type: object
+      required: [character_id, idempotency_key]
+      properties:
+        character_id:
+          type: string
+          format: uuid
+          description: 发起通话的角色，必须是当前账号自己的角色。
+        idempotency_key:
+          type: string
+          maxLength: 128
+          minLength: 1
+          description: 客户端生成的幂等键（如 UUID）。创建请求不自动重试；网络超时后用同一个键重发，服务端返回同一通通话（CALL-15）。
+
+    Call:
+      type: object
+      description: 一路通话。创建应答里带接入凭证；结束后的通话从通话详情读取计费。
+      required: [id, character_id, status, created_at, rtc, ticket_expires_at, deadline_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 通话编号。控制通道与通话接口都以它寻址。
+        character_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          description: 通话状态（DESIGN §5.2）。
+          enum:
+            - created
+            - provisioning
+            - prepared
+            - active
+            - ending
+            - settled
+            - failed
+            - unknown
+        rtc:
+          type: object
+          nullable: true
+          description: 直连声网的入会信息；平台受理后才有。四个字段全为字符串，`user_id` 保持平台签名时的精确形式（客户端以该字符串入会，不得解析成数字）。
+          required: [app_id, channel_id, user_id, token]
+          properties:
+            app_id:
+              type: string
+            channel_id:
+              type: string
+            user_id:
+              type: string
+            token:
+              type: string
+        ticket:
+          type: string
+          description: 只在创建应答（201）里出现：一次性通话凭证，60 秒有效；控制通道握手用。重复提交（200）不重复发放。
+        ticket_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        deadline_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 本路通话的截止时间：计费起点加单次上限与 RTC 凭证到期减 60 秒中较早者。
+        created_at:
+          type: string
+          format: date-time
+
+    CallDetail:
+      type: object
+      description: 通话的当前状态与计费结果。
+      required: [id, character_id, status, created_at, end_reason, billed_seconds, deducted_seconds, uncovered_seconds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        character_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - created
+            - provisioning
+            - prepared
+            - active
+            - ending
+            - settled
+            - failed
+            - unknown
+        end_reason:
+          type: string
+          nullable: true
+          description: 服务端记录的结束原因（PRD §9 END-01..10）：`user_end`、`quota_exhausted`、`max_duration`、`client_not_joined`、`client_lost`、`connection_interrupted`、`platform_end`、`banned`、`server_restart`、`platform_unavailable`。
+        vidu_end_reason:
+          type: string
+          nullable: true
+          description: 平台给出的原始结束原因（仅 `platform_end` 时可能有）。
+        billed_seconds:
+          type: integer
+          nullable: true
+          description: 平台确认的实际计费秒数；结算完成前为 null。
+        deducted_seconds:
+          type: integer
+        uncovered_seconds:
+          type: integer
+          description: 超出冻结加可用的部分，由运营方承担（QUOTA-06）。
+        deadline_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    CallTicket:
+      type: object
+      required: [ticket, ticket_expires_at]
+      properties:
+        ticket:
+          type: string
+          description: 一次性通话凭证，控制通道握手时放在请求头，60 秒内有效（CALL-19）。
+        ticket_expires_at:
+          type: string
+          format: date-time
+
+    CallPage:
+      type: object
+      required: [calls, next_cursor]
+      properties:
+        calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/CallDetail'
+        next_cursor:
+          type: string
+          nullable: true
+          description: 下一页的 `before` 值；没有更早的通话时为 null。
+
+    CallMessages:
+      type: object
+      required: [messages, next_cursor]
+      properties:
+        messages:
+          type: array
+          items:
+            type: object
+            required: [seq, speaker, content]
+            properties:
+              seq:
+                type: integer
+                description: 通话内的转写序号，从 1 起。
+              speaker:
+                type: string
+                enum: [user, assistant]
+              content:
+                type: string
+        next_cursor:
+          type: string
+          nullable: true
+          description: 下一页的 `after` 值；没有更多时为 null。

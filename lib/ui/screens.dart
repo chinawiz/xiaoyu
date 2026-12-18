@@ -371,11 +371,10 @@ class _CharacterCard extends ConsumerWidget {
         unawaited(context.push('/edit/${character.id}'));
         return;
       }
-      // Calls still reach the platform with a key of the user's own, which this
-      // version has no way to enter; the service makes them available later.
-      // Until then there is nothing to start a call with.
-      if (!controller.hasCredential) {
-        notice(context, context.s.error('missingKey'));
+      // A call is made on a hosted login: it is the service that creates it
+      // and bills the account, so nobody signed out gets as far as asking.
+      if (!controller.signedIn) {
+        notice(context, context.s.error('unauthorized'));
         return;
       }
       if (!await confirm(
@@ -515,11 +514,11 @@ class MePanel extends ConsumerWidget {
           ],
         ),
         ref
-            .watch(historyProvider)
+            .watch(historyControllerProvider)
             .when(
-              data: (records) => Column(
+              data: (view) => Column(
                 children: [
-                  if (records.isEmpty)
+                  if (view.records.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Text(
@@ -527,7 +526,7 @@ class MePanel extends ConsumerWidget {
                         style: const TextStyle(color: XiaoyuDesign.muted),
                       ),
                     ),
-                  for (final record in records.take(4)) CallTile(record),
+                  for (final record in view.records.take(4)) CallTile(record),
                 ],
               ),
               loading: () => const Center(child: AppLoading()),

@@ -1,7 +1,16 @@
 import 'models.dart';
 
 abstract interface class CallPersistence {
-  Future<void> begin(String callId, Character character, Credential credential);
+  /// Opens the local row for one attempt. The idempotency key lands before any
+  /// creation request goes out, so a creation whose answer never arrived can be
+  /// presented again under the same key (CALL-15). The owner is the account the
+  /// row belongs to; a pre-hosted row keeps its credential id there.
+  Future<void> begin(
+    String callId,
+    Character character, {
+    required String ownerId,
+    String? idempotencyKey,
+  });
   Future<void> update(String callId, Json fields);
   Future<void> message(
     String callId,

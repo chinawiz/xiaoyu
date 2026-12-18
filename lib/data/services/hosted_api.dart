@@ -3,6 +3,7 @@ import 'package:tonik_util/tonik_util.dart';
 import 'package:wenyan_api/wenyan_api.dart' as api;
 
 import '../../domain/hosted_account.dart';
+import '../../domain/hosted_call.dart';
 import '../../domain/hosted_character.dart';
 import '../../domain/hosted_ports.dart';
 import '../../domain/voice_catalog.dart'
@@ -30,6 +31,7 @@ class HostedClient implements HostedApi {
     this._connect = _openConnection,
   });
 
+  @override
   final String baseUrl;
   final DateTime Function() _now;
   final Dio Function() _connect;
@@ -385,6 +387,147 @@ class HostedClient implements HostedApi {
     );
   }
 
+  // The calls half of the service, over the generated client from the reviewed
+  // contract (contracts/openapi.yaml, 通话 group). Creating a call is billable:
+  // whatever this method answers, the caller must never send it twice — the
+  // idempotency key is theirs to keep and repeat.
+
+  @override
+  Future<CallOpening> createCall(
+    String accessToken, {
+    required String characterId,
+    required String idempotencyKey,
+  }) async {
+    _requireAddress();
+    return _read(
+      api.CallApi(_carrying(accessToken)).createCall(
+        body: api.CallCreateRequest(
+          characterId: characterId,
+          idempotencyKey: idempotencyKey,
+        ),
+      ),
+      (answer, status) => switch (answer) {
+        api.CreateCallResponse201(:final body) => _openingOf(
+          body,
+          repeated: false,
+        ),
+        api.CreateCallResponse200(:final body) => _openingOf(
+          body,
+          repeated: true,
+        ),
+        api.CreateCallResponse400(:final body) ||
+        api.CreateCallResponse401(:final body) ||
+        api.CreateCallResponse404(:final body) ||
+        api.CreateCallResponse409(:final body) ||
+        api.CreateCallResponse429(:final body) ||
+        api.CreateCallResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
+  Future<CallStatus> callDetail(String accessToken, String callId) async {
+    _requireAddress();
+    return _read(
+      api.CallApi(_carrying(accessToken)).getCall(id: callId),
+      (answer, status) => switch (answer) {
+        api.GetCallResponse200(:final body) => _statusOf(body),
+        api.GetCallResponse401(:final body) ||
+        api.GetCallResponse404(:final body) ||
+        api.GetCallResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
+  Future<CallStatus> endCall(String accessToken, String callId) async {
+    _requireAddress();
+    return _read(
+      api.CallApi(_carrying(accessToken)).endCall(id: callId),
+      (answer, status) => switch (answer) {
+        api.EndCallResponse200(:final body) => _statusOf(body),
+        api.EndCallResponse401(:final body) ||
+        api.EndCallResponse404(:final body) ||
+        api.EndCallResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
+  Future<CallTicket> callTicket(String accessToken, String callId) async {
+    _requireAddress();
+    return _read(
+      api.CallApi(_carrying(accessToken)).newCallTicket(id: callId),
+      (answer, status) => switch (answer) {
+        api.NewCallTicketResponse200(:final body) => CallTicket(
+          ticket: body.ticket,
+          expiresAt: body.ticketExpiresAt,
+        ),
+        api.NewCallTicketResponse401(:final body) ||
+        api.NewCallTicketResponse404(:final body) ||
+        api.NewCallTicketResponse409(:final body) ||
+        api.NewCallTicketResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
+  Future<List<CallTranscript>> callMessages(
+    String accessToken,
+    String callId, {
+    int? after,
+    int? limit,
+  }) async {
+    _requireAddress();
+    return _read(
+      api.CallApi(_carrying(accessToken))
+          .listCallMessages(after: after, limit: limit, id: callId),
+      (answer, status) => switch (answer) {
+        api.ListCallMessagesResponse200(:final body) =>
+          body.messages
+              .map(
+                (line) => CallTranscript(
+                  seq: line.seq,
+                  // A speaker the contract does not list is an answer this build
+                  // cannot read.
+                  speaker: switch (line.speaker.name) {
+                    'user' || 'assistant' => line.speaker.name,
+                    _ => throw const AppFailure('protocol'),
+                  },
+                  content: line.content,
+                ),
+              )
+              .toList(),
+        api.ListCallMessagesResponse401(:final body) ||
+        api.ListCallMessagesResponse404(:final body) ||
+        api.ListCallMessagesResponse500(
+          :final body,
+        ) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
+  Future<CallHistoryPage> callHistory(
+    String accessToken, {
+    DateTime? before,
+    int? limit,
+  }) async {
+    _requireAddress();
+    return _read(
+      api.CallApi(_carrying(accessToken))
+          .listCalls(before: before, limit: limit),
+      (answer, status) => switch (answer) {
+        api.ListCallsResponse200(:final body) => CallHistoryPage(
+          calls: body.calls.map(_statusOf).toList(),
+          nextCursor: body.nextCursor,
+        ),
+        api.ListCallsResponse401(:final body) ||
+        api.ListCallsResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
   void _requireAddress() {
     // Without an address there is nothing to reach; saying "network" would send whoever
     // reads the error looking in the wrong place.
@@ -462,6 +605,53 @@ AppFailure _unanswered(TonikErrorType type, Object error) {
 
 Account _accountOf(api.Account account) =>
     Account(id: account.id, email: account.email, nickname: account.nickname);
+
+/// A call as the creation answer carries it. The RTC join facts pass through as
+/// the four contract strings (`user_id` keeps the platform's exact spelling —
+/// the RTC engine joins with it verbatim); a status word the contract does not
+/// list is an answer this build cannot read.
+CallOpening _openingOf(api.Call call, {required bool repeated}) => CallOpening(
+  callId: call.id,
+  status: _callStatusWord(call.status),
+  rtc: call.rtc == null
+      ? const {}
+      : {
+          'app_id': call.rtc!.appId,
+          'channel_id': call.rtc!.channelId,
+          'user_id': call.rtc!.userId,
+          'token': call.rtc!.token,
+        },
+  ticket: call.ticket,
+  ticketExpiresAt: call.ticketExpiresAt,
+  deadlineAt: call.deadlineAt,
+  createdAt: call.createdAt,
+  repeated: repeated,
+);
+
+/// A call's state and settlement, as the detail answer spells them.
+CallStatus _statusOf(api.CallDetail detail) => CallStatus(
+  callId: detail.id,
+  characterId: detail.characterId,
+  status: _callStatusWord(detail.status),
+  createdAt: detail.createdAt,
+  endReason: detail.endReason,
+  viduEndReason: detail.viduEndReason,
+  billedSeconds: detail.billedSeconds,
+  deductedSeconds: detail.deductedSeconds,
+  uncoveredSeconds: detail.uncoveredSeconds,
+  deadlineAt: detail.deadlineAt,
+);
+
+/// The service's status word behind one of the generated call status enums. The
+/// generator folds a word the contract does not list into `unknown`, which reads
+/// here — as everywhere the vocabulary is read — as `protocol`.
+String _callStatusWord(Enum status) {
+  final word = status.name;
+  if (!CallStatuses.serverWords.contains(word)) {
+    throw const AppFailure('protocol');
+  }
+  return word;
+}
 
 AppConfig _configOf(api.AppConfig config) {
   final posted = config.announcement?.announcement;

@@ -12,19 +12,28 @@ class DriftCallStore implements CallPersistence {
   final LocalRepository local;
   AppDatabase get db => local.db;
   @override
-  Future<void> begin(String callId, Character c, Credential credential) async =>
-      db
-          .into(db.calls)
-          .insert(
-            CallsCompanion.insert(
-              id: callId,
-              credentialId: credential.id,
-              characterId: c.id,
-              characterSnapshot: jsonEncode(c.toJson()),
-              phase: 'creating',
-              createdAt: DateTime.now().toUtc(),
-            ),
-          );
+  Future<void> begin(
+    String callId,
+    Character c, {
+    required String ownerId,
+    String? idempotencyKey,
+  }) async => db
+      .into(db.calls)
+      .insert(
+        CallsCompanion.insert(
+          id: callId,
+          // For a hosted call the owner is the acting account; a pre-hosted
+          // row keeps the Vidu credential id it was written with.
+          credentialId: ownerId,
+          characterId: c.id,
+          characterSnapshot: jsonEncode(c.toJson()),
+          phase: 'creating',
+          createdAt: DateTime.now().toUtc(),
+          idempotencyKey: idempotencyKey == null
+              ? const Value.absent()
+              : Value(idempotencyKey),
+        ),
+      );
   @override
   Future<void> update(String callId, Json fields) async {
     await (db.update(db.calls)..where((t) => t.id.equals(callId))).write(
@@ -55,6 +64,27 @@ class DriftCallStore implements CallPersistence {
             : const Value.absent(),
         creditsCost: fields.containsKey('creditsCost')
             ? Value(fields['creditsCost'] as String?)
+            : const Value.absent(),
+        idempotencyKey: fields.containsKey('idempotencyKey')
+            ? Value(fields['idempotencyKey'] as String?)
+            : const Value.absent(),
+        serverCallId: fields.containsKey('serverCallId')
+            ? Value(fields['serverCallId'] as String?)
+            : const Value.absent(),
+        serverStatus: fields.containsKey('serverStatus')
+            ? Value(fields['serverStatus'] as String?)
+            : const Value.absent(),
+        viduEndReason: fields.containsKey('viduEndReason')
+            ? Value(fields['viduEndReason'] as String?)
+            : const Value.absent(),
+        deductedSeconds: fields.containsKey('deductedSeconds')
+            ? Value(fields['deductedSeconds'] as int?)
+            : const Value.absent(),
+        uncoveredSeconds: fields.containsKey('uncoveredSeconds')
+            ? Value(fields['uncoveredSeconds'] as int?)
+            : const Value.absent(),
+        deadlineAt: fields.containsKey('deadlineAt')
+            ? Value(fields['deadlineAt'] as DateTime?)
             : const Value.absent(),
       ),
     );
