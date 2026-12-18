@@ -167,6 +167,97 @@ class FakeHostedApi implements HostedApi {
     return balance;
   }
 
+  // The account half (M5): the profile, the way out and the quota ledger.
+  // The fake keeps the account it hands out in [tokens], so a nickname edit
+  // changes what the session sees from here on, exactly as the service keeps
+  // one account row.
+
+  final updateAccountCalls = <String?>[];
+
+  /// What a profile update fails with, once set.
+  Object? updateAccountFailure;
+
+  /// The quota movements `quotaEntries` answers, newest first.
+  List<QuotaEntry> quotaEntryScript = const [];
+
+  /// What quota entry pages fail with, once set.
+  Object? quotaEntriesFailure;
+  final quotaEntriesRequests = <(String?, int)>[];
+  final deleteAccountCalls = <String>[];
+
+  /// Whether the account has been deleted: a later call with the same token
+  /// is refused with `unauthorized`, as the contract promises.
+  bool accountDeleted = false;
+
+  void _checkDeleted(String accessToken) {
+    if (accountDeleted) {
+      throw const AppFailure('unauthorized');
+    }
+  }
+
+  @override
+  Future<Account> updateAccount(String accessToken, {String? nickname}) async {
+    authorizedCalls.add(accessToken);
+    updateAccountCalls.add(nickname);
+    if (updateAccountFailure case final failure?) throw failure;
+    _checkDeleted(accessToken);
+    // The service trims and bounds the nickname; an empty word clears it.
+    final trimmed = nickname?.trim() ?? '';
+    final kept = trimmed.isEmpty ? null : trimmed;
+    if (kept != null && kept.runes.length > 40) {
+      throw const AppFailure('invalidRequest');
+    }
+    final account = Account(
+      id: tokens.account.id,
+      email: tokens.account.email,
+      nickname: kept,
+    );
+    tokens = HostedTokens(
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      sessionId: tokens.sessionId,
+      expiresAt: tokens.expiresAt,
+      account: account,
+    );
+    return account;
+  }
+
+  @override
+  Future<void> deleteAccount(String accessToken) async {
+    authorizedCalls.add(accessToken);
+    deleteAccountCalls.add(accessToken);
+    if (authorizedFailures.isNotEmpty) throw authorizedFailures.removeAt(0);
+    _checkDeleted(accessToken);
+    accountDeleted = true;
+  }
+
+  @override
+  Future<QuotaEntryPage> quotaEntries(
+    String accessToken, {
+    String? before,
+    int limit = 20,
+  }) async {
+    authorizedCalls.add(accessToken);
+    quotaEntriesRequests.add((before, limit));
+    if (quotaEntriesFailure case final failure?) throw failure;
+    _checkDeleted(accessToken);
+    // The service pages newest first by entry id: `before` resumes just after
+    // the entry it names, and the next cursor is the current page's last id
+    // while any older entry remains.
+    var start = 0;
+    if (before != null) {
+      final found = quotaEntryScript.indexWhere((e) => '${e.id}' == before);
+      if (found < 0) throw const AppFailure('invalidRequest');
+      start = found + 1;
+    }
+    final page = quotaEntryScript.skip(start).take(limit).toList();
+    final more = start + page.length < quotaEntryScript.length;
+    return QuotaEntryPage(
+      entries: page,
+      nextCursor: page.isNotEmpty && more ? '${page.last.id}' : null,
+    );
+  }
+
   @override
   Future<List<HostedCharacter>> characters(String accessToken) async {
     authorizedCalls.add(accessToken);
@@ -422,6 +513,18 @@ class FakeHostedApi implements HostedApi {
     return callStatus;
   }
 
+  final deleteCallRequests = <String>[];
+
+  /// What `deleteCall` fails with, once set.
+  Object? deleteCallFailure;
+
+  @override
+  Future<void> deleteCall(String accessToken, String callId) async {
+    authorizedCalls.add(accessToken);
+    deleteCallRequests.add(callId);
+    if (deleteCallFailure case final failure?) throw failure;
+  }
+
   @override
   Future<CallTicket> callTicket(String accessToken, String callId) async {
     authorizedCalls.add(accessToken);
@@ -443,7 +546,12 @@ class FakeHostedApi implements HostedApi {
     authorizedCalls.add(accessToken);
     messageRequests.add((callId, after, limit));
     if (messagesFailure case final failure?) throw failure;
-    return transcripts;
+    // The service pages ascending by sequence: only what lies past `after`,
+    // never more than `limit`.
+    final window = transcripts
+        .where((line) => after == null || line.seq > after)
+        .toList();
+    return limit == null ? window : window.take(limit).toList();
   }
 
   @override

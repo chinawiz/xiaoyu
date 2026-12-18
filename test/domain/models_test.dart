@@ -11,7 +11,6 @@ void main() {
   );
   test('character roundtrip retains stable IDs and original persona', () {
     final changed = c.copyWith(
-      credentialId: 'account',
       summary: 'intro',
       imagePath: 'photo.png',
       voice: 'Cherry',
@@ -21,6 +20,16 @@ void main() {
       officialRoleId: 'official',
     );
     expect(Character.fromJson(changed.toJson()).toJson(), changed.toJson());
+    // A snapshot an older version wrote keeps reading: keys this version no
+    // longer writes are ignored, never guessed at.
+    expect(
+      Character.fromJson({
+        ...changed.toJson(),
+        'credentialId': 'old-credential',
+        'unknownKey': true,
+      }).toJson(),
+      changed.toJson(),
+    );
     // The session body itself is the service's to assemble now; what the app
     // owes it is a character whose fields survive the round trip whole.
     validateCharacterDetails(changed);

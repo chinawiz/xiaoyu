@@ -52,6 +52,10 @@ class HostedCallGateway implements CallGateway {
       session.authorized((accessToken) => api.endCall(accessToken, callId));
 
   @override
+  Future<void> delete(String callId) =>
+      session.authorized((accessToken) => api.deleteCall(accessToken, callId));
+
+  @override
   Future<CallTicket> renewTicket(String callId) =>
       session.authorized((accessToken) => api.callTicket(accessToken, callId));
 
@@ -67,4 +71,14 @@ class HostedCallGateway implements CallGateway {
         (accessToken) =>
             api.callHistory(accessToken, before: before, limit: limit),
       );
+
+  @override
+  Future<List<CallTranscript>> messages(
+    String callId, {
+    int? after,
+    int? limit,
+  }) => session.authorized(
+    (accessToken) =>
+        api.callMessages(accessToken, callId, after: after, limit: limit),
+  );
 }

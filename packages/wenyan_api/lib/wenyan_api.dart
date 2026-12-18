@@ -72,6 +72,7 @@ export 'src/response_wrapper/create_avatar_response.dart';
 export 'src/response_wrapper/create_call_response.dart';
 export 'src/response_wrapper/create_character_response.dart';
 export 'src/response_wrapper/delete_account_response.dart';
+export 'src/response_wrapper/delete_call_response.dart';
 export 'src/response_wrapper/delete_character_response.dart';
 export 'src/response_wrapper/edit_character_response.dart';
 export 'src/response_wrapper/end_call_response.dart';

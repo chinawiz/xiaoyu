@@ -9,17 +9,14 @@ import '../application/call_coordinator.dart';
 import '../application/update_gate.dart';
 import '../application/voice_catalog.dart';
 import '../data/call_history_repository.dart';
-import '../data/character_repository.dart';
 import '../data/hosted_character_repository.dart';
 import '../data/local/call_store.dart';
 import '../data/local/hosted_character_cache.dart';
 import '../data/local/repositories.dart';
-import '../data/services/vidu_api.dart';
 import '../data/services/agora_rtc.dart';
 import '../data/services/hosted_api.dart';
 import '../data/services/hosted_call_gateway.dart';
 import '../data/services/app_version.dart';
-import '../data/services/official_catalog.dart';
 import '../data/services/microphone_permission.dart';
 import '../data/services/secure_login_store.dart';
 import '../domain/hosted_character.dart';
@@ -30,10 +27,7 @@ import '../domain/vidu_platform.dart';
 
 class AppRuntime {
   AppRuntime(
-    this.local,
-    this.credentials,
-    this.api,
-    this.profileId, {
+    this.local, {
     CallCoordinator? callsOverride,
     CallHistoryRepository? historyOverride,
     ViduPlatform? platform,
@@ -42,7 +36,6 @@ class AppRuntime {
     DateTime Function()? now,
     Future<String> Function()? currentVersion,
   }) : platform = platform ?? buildPlatform {
-    characters = CharacterRepository(local, credentials, api);
     loginStore = SecureLoginStore(
       sessionStorage ?? const FlutterSecureStorage(),
     );
@@ -88,8 +81,6 @@ class AppRuntime {
     );
   }
   final LocalRepository local;
-  final CredentialRepository credentials;
-  final ViduApi api;
 
   /// The login on the hosted service, and the only places that handle its tokens.
   late final LoginStore loginStore;
@@ -102,16 +93,18 @@ class AppRuntime {
 
   /// What this build's version may do, against the config the service sends.
   late final UpdateGate update;
-  final String profileId;
   final ViduPlatform platform;
 
   /// The characters of the login (CHAR-05): the service is the authority and
   /// the local cache keeps what it confirmed. This is what the pages read and
-  /// write; the V1 [CharacterRepository] below remains only for rows an older
-  /// version wrote.
+  /// write.
   late final HostedCharacterRepository hostedCharacters;
-  late final CharacterRepository characters;
   late final CallCoordinator calls;
+
+  /// Wipes every local mirror of the account's hosted data (AUTH-10): called
+  /// after the service confirmed DELETE /v1/me, so nothing here keeps showing
+  /// data the service has deleted for good.
+  Future<void> clearAccountData() => local.clearAccountData();
 
   /// The app on its storage. [secure] and [openStorage] are the device's; tests hand
   /// in their own.
@@ -121,17 +114,13 @@ class AppRuntime {
     Future<LocalRepository> Function()? openStorage,
   }) async {
     final local = await (openStorage ?? LocalRepository.open)();
-    final credentials = CredentialRepository(local, secure: secure);
-    // A key kept by the version this one grows out of stays where it is and is never
-    // read: the service holds the key now (PRD D-05, D-12), and nothing here may
-    // send one.
+    // Anything a version this one grows out of kept on this device stays where
+    // it is and is never read: the service holds every key now (PRD D-05,
+    // D-12), and nothing here sends one.
     final runtime = AppRuntime(
       local,
-      credentials,
-      ViduApi(platform: platform),
-      await local.profileId(),
       platform: platform,
-      sessionStorage: credentials.secure,
+      sessionStorage: secure,
     );
     // Before the first frame, so that the first page is chosen with the kept login
     // in mind rather than changed a moment later.
@@ -209,12 +198,12 @@ final charactersProvider = StreamProvider<List<HostedCharacter>>((ref) {
   ref.watch(hostedAccountIdProvider);
   return ref.watch(runtimeProvider).hostedCharacters.watch();
 });
-final officialCatalogProvider = FutureProvider((ref) {
-  final catalog = OfficialCatalog(
-    platform: ref.watch(runtimeProvider).platform,
-  );
-  ref.onDispose(catalog.dispose);
-  return catalog.load();
+final officialCatalogProvider = FutureProvider<OfficialCharacterCatalog>((ref) {
+  final app = ref.watch(runtimeProvider);
+  // The catalog belongs to the service, delivered per account (CHAR-09); a
+  // login change is somebody else's catalog to read.
+  ref.watch(hostedAccountIdProvider);
+  return app.account.authorized(app.hosted.officialCharacters);
 });
 
 /// Keeps what a signed-in account sees current: the service's character list
@@ -254,10 +243,6 @@ final hostedCatalogSyncProvider = Provider<VoiceCatalogService>((ref) {
   ref.onDispose(subscription.cancel);
   return voices;
 });
-final messagesProvider = StreamProvider.family(
-  (ref, String callId) =>
-      ref.watch(runtimeProvider).local.watchMessages(callId),
-);
 final callProvider = StreamProvider<CallSnapshot>((ref) async* {
   final coordinator = ref.watch(runtimeProvider).calls;
   yield coordinator.snapshot;

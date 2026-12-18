@@ -155,6 +155,70 @@ class HostedClient implements HostedApi {
     );
   }
 
+  // The account half the pages edit: the profile, the way out, and the quota
+  // ledger, over the generated client from the reviewed contract
+  // (contracts/openapi.yaml, 账号 group).
+
+  @override
+  Future<Account> updateAccount(String accessToken, {String? nickname}) async {
+    _requireAddress();
+    return _read(
+      api.AccountApi(_carrying(accessToken)).updateAccount(
+        // An empty nickname clears it, as the contract reads `null` and `''`
+        // alike; the service trims what it keeps.
+        body: api.AccountUpdate(
+          nickname: switch (nickname) {
+            null || '' => null,
+            final word => word,
+          },
+        ),
+      ),
+      (answer, status) => switch (answer) {
+        api.UpdateAccountResponse200(body: final account) => _accountOf(
+          account,
+        ),
+        api.UpdateAccountResponse400(:final body) ||
+        api.UpdateAccountResponse401(:final body) ||
+        api.UpdateAccountResponse415(:final body) ||
+        api.UpdateAccountResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
+  Future<void> deleteAccount(String accessToken) async {
+    _requireAddress();
+    await _read(
+      api.AccountApi(_carrying(accessToken)).deleteAccount(),
+      (answer, status) => switch (answer) {
+        api.DeleteAccountResponse204() => null,
+        api.DeleteAccountResponse401(:final body) ||
+        api.DeleteAccountResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
+  Future<QuotaEntryPage> quotaEntries(
+    String accessToken, {
+    String? before,
+    int limit = 20,
+  }) async {
+    _requireAddress();
+    return _read(
+      api.AccountApi(_carrying(accessToken))
+          .getQuotaEntries(limit: limit, before: before),
+      (answer, status) => switch (answer) {
+        api.GetQuotaEntriesResponse200(:final body) => QuotaEntryPage(
+          entries: body.entries.map(_quotaEntryOf).toList(),
+          nextCursor: body.nextCursor,
+        ),
+        api.GetQuotaEntriesResponse401(:final body) ||
+        api.GetQuotaEntriesResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
   // The characters-and-assets calls, over the generated client from the
   // reviewed contract (contracts/openapi.yaml, 角色 group). Each one sends what
   // the contract's request body spells and reads the answer through the domain
@@ -454,6 +518,21 @@ class HostedClient implements HostedApi {
   }
 
   @override
+  Future<void> deleteCall(String accessToken, String callId) async {
+    _requireAddress();
+    await _read(
+      api.CallApi(_carrying(accessToken)).deleteCall(id: callId),
+      (answer, status) => switch (answer) {
+        api.DeleteCallResponse204() => null,
+        api.DeleteCallResponse401(:final body) ||
+        api.DeleteCallResponse404(:final body) ||
+        api.DeleteCallResponse409(:final body) ||
+        api.DeleteCallResponse500(:final body) => _refusalOf(body, status),
+      },
+    );
+  }
+
+  @override
   Future<CallTicket> callTicket(String accessToken, String callId) async {
     _requireAddress();
     return _read(
@@ -605,6 +684,21 @@ AppFailure _unanswered(TonikErrorType type, Object error) {
 
 Account _accountOf(api.Account account) =>
     Account(id: account.id, email: account.email, nickname: account.nickname);
+
+/// A quota movement as the service just sent it. A kind word the contract does
+/// not list is an answer this build cannot read.
+QuotaEntry _quotaEntryOf(api.QuotaEntry entry) => QuotaEntry(
+  id: entry.id,
+  deltaSeconds: entry.deltaSeconds,
+  balanceAfterSeconds: entry.balanceAfterSeconds,
+  kind: switch (entry.kind.name) {
+    final word when QuotaEntryKinds.serverWords.contains(word) => word,
+    _ => throw const AppFailure('protocol'),
+  },
+  callId: entry.callId,
+  reason: entry.reason ?? '',
+  createdAt: entry.createdAt,
+);
 
 /// A call as the creation answer carries it. The RTC join facts pass through as
 /// the four contract strings (`user_id` keeps the platform's exact spelling —

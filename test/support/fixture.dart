@@ -13,7 +13,6 @@ import 'package:xiaoyu/app/runtime.dart' as runtime;
 import 'package:xiaoyu/data/local/database.dart';
 import 'package:xiaoyu/data/local/hosted_character_cache.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
-import 'package:xiaoyu/data/services/vidu_api.dart';
 import 'package:xiaoyu/data/services/secure_login_store.dart';
 import 'package:xiaoyu/domain/hosted_account.dart';
 import 'package:xiaoyu/domain/hosted_character.dart';
@@ -41,12 +40,20 @@ class _ScriptedHistory extends HistoryController {
   Future<HistoryView> build() async => view;
 }
 
+/// The detail page's transcript, as the fixture scripts it: the lines stand in
+/// for what the service's messages answer would carry.
+class _ScriptedTranscript extends TranscriptController {
+  _ScriptedTranscript(this.view) : super('');
+  final TranscriptView view;
+  @override
+  Future<TranscriptView> build() async => view;
+}
+
 const companion = domain.Character(
   id: 'fixture-character',
   name: '小遇',
   persona: 'A kind companion.',
   avatarId: 'offline-asset',
-  credentialId: 'offline-account',
   assetStatus: 'success',
   summary: 'A quiet moment, a familiar voice.',
   imagePath: 'companion.png',
@@ -66,21 +73,20 @@ const hostedCompanion = HostedCharacter(
   imagePath: 'companion.png',
 );
 
-const officialCompanion = <String, dynamic>{
-  'id': 'offline-role-1',
-  'name': '离线角色 A',
-  'image_uri': 'https://example.invalid/source.png',
-  'description': '温柔耐心的朋友。',
-  'profile_photos': [
-    {'uri': 'https://example.invalid/profile.png', 'description': '一起分享生活的小事。'},
+/// The official catalog the fake service delivers: two pre-built roles, the
+/// second without a picture, exactly as the contract's list answer may carry.
+const officialCompanionCatalog = OfficialCharacterCatalog(
+  version: 'fake-official-1',
+  items: [
+    OfficialCharacterEntry(
+      id: 'offline-role-1',
+      name: '离线角色 A',
+      description: '温柔耐心的朋友。',
+      imageUrl: 'https://example.invalid/profile.png',
+    ),
+    OfficialCharacterEntry(id: 'offline-role-2', name: '离线角色 B'),
   ],
-  'attrs': {
-    'high_frequency_personality': ['温柔', '耐心'],
-    'character_background': ['喜欢阅读'],
-    'language_style': ['自然亲切'],
-    'extra': {'base_rule': '耐心倾听', 'knowledge': '生活小技巧'},
-  },
-};
+);
 
 /// The account of the login a fixture starts with: the one the fake service reports.
 const signedInAccount = Account(id: 'user-1', email: 'ada@example.com');
@@ -97,7 +103,6 @@ class Fixture {
     this.currentVersion,
     this.historyCount = 1,
     this.previewAudio,
-    this.apiOverride,
     this.platform,
     this.hosted,
     this.secure,
@@ -126,7 +131,6 @@ class Fixture {
   final LanguagePreference? language;
   final CallCoordinator? callsOverride;
   final PreviewAudio? previewAudio;
-  final ViduApi? apiOverride;
   final ViduPlatform? platform;
   final Future<void> Function(bool)? screenAwake;
 
@@ -162,16 +166,8 @@ class Fixture {
         ),
       );
     }
-    final credentials = CredentialRepository(local, secure: secure);
     app = runtime.AppRuntime(
       local,
-      credentials,
-      apiOverride ??
-          ViduApi(
-            client: offlineDio((_) => throw StateError('Unexpected HTTP')),
-            platform: platform,
-          ),
-      'offline-profile',
       callsOverride: callsOverride,
       platform: platform,
       hosted: hosted,
@@ -221,11 +217,11 @@ class Fixture {
         ),
         runtime.officialCatalogProvider.overrideWith(
           (ref) async => empty
-              ? []
-              : [
-                  officialCompanion,
-                  {'id': 'offline-role-2', 'name': '离线角色 B', 'image_uri': ''},
-                ],
+              ? const OfficialCharacterCatalog(
+                  version: 'fake-official-1',
+                  items: [],
+                )
+              : officialCompanionCatalog,
         ),
         presenceAnimationProvider.overrideWithValue(false),
         // The data state reads the real hosted flow: the account's cache as the
@@ -271,22 +267,25 @@ class Fixture {
               ),
             ),
           ),
-        messagesProvider.overrideWith(
-          (ref, id) => Stream.value(
-            empty
-                ? []
-                : [
-                    ChatMessage(
-                      'assistant',
-                      longContent
-                          ? List.filled(
-                              15,
-                              'A long conversation 很长的一段对话。',
-                            ).join()
-                          : '很高兴遇见你。',
-                      'observed',
-                    ),
-                  ],
+        transcriptProvider.overrideWith2(
+          (id) => _ScriptedTranscript(
+            TranscriptView(
+              lines: empty
+                  ? const []
+                  : [
+                      ChatMessage(
+                        'assistant',
+                        longContent
+                            ? List.filled(
+                                15,
+                                'A long conversation 很长的一段对话。',
+                              ).join()
+                            : '很高兴遇见你。',
+                        'observed',
+                      ),
+                    ],
+              fromCache: false,
+            ),
           ),
         ),
       ],
@@ -336,7 +335,6 @@ class Fixture {
     await FileImage(File('${dir.path}/companion.png')).evict();
     container.dispose();
     await app.calls.dispose();
-    app.api.dispose();
     await db.close();
     dir.deleteSync(recursive: true);
   }

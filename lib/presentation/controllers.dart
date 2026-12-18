@@ -6,12 +6,12 @@ import 'package:uuid/uuid.dart';
 
 import '../app/runtime.dart' as runtime;
 import '../application/call_coordinator.dart';
-import '../data/call_history_repository.dart';
+import '../data/call_history_repository.dart'
+    show CallHistoryEntry, transcriptPageSize;
 import '../data/hosted_character_repository.dart';
 import '../domain/hosted_call.dart';
 import '../domain/hosted_character.dart';
 import '../domain/models.dart';
-import '../domain/official_character.dart';
 import '../domain/vidu_platform.dart';
 
 export '../app/runtime.dart'
@@ -82,17 +82,68 @@ final avatarPreparationProvider = StreamProvider.autoDispose
           .read(controllerProvider)
           .preparePhoto(selection.$1, () => active, editId: selection.$2);
     }, retry: (_, _) => null);
-final messagesProvider = StreamProvider.family(
-  (ref, String id) => ref
-      .watch(runtime.runtimeProvider)
-      .local
-      .watchMessages(id)
-      .map(
-        (rows) => rows
-            .map((r) => ChatMessage(r.speaker, r.content, r.delivery))
-            .toList(),
-      ),
-);
+
+/// One call's transcript as the detail page shows it. `fromCache` marks the
+/// offline answer: what this device observed and mirrored, possibly without
+/// lines the service holds for other devices.
+class TranscriptView {
+  const TranscriptView({required this.lines, required this.fromCache});
+  final List<ChatMessage> lines;
+  final bool fromCache;
+}
+
+/// The transcript of one call, read from the service the detail page is about
+/// (GET /v1/calls/{id}/messages, ascending pages; CALL-12), so the record is
+/// the same on every device. A page is written through into the local table as
+/// it arrives (the same write-through the history rows follow). Only failing
+/// to reach the service falls back to the local table; a refusal by name is
+/// raised for the page to show.
+final transcriptProvider =
+    AsyncNotifierProvider.family<TranscriptController, TranscriptView, String>(
+      (callId) => TranscriptController(callId),
+    );
+
+class TranscriptController extends AsyncNotifier<TranscriptView> {
+  TranscriptController(this.callId);
+  final String callId;
+
+  @override
+  Future<TranscriptView> build() async {
+    // A login change is a different account with a different transcript.
+    ref.watch(runtime.hostedAccountIdProvider);
+    final app = ref.watch(runtime.runtimeProvider);
+    try {
+      final lines = <ChatMessage>[];
+      int? after;
+      for (;;) {
+        final page = await app.history.serverMessages(callId, after: after);
+        lines.addAll([
+          for (final line in page)
+            ChatMessage(line.speaker, line.content, 'received'),
+        ]);
+        // A page short of the page size, or one that does not advance the
+        // cursor, is the last one.
+        if (page.isEmpty || page.length < transcriptPageSize) break;
+        final last = page.last.seq;
+        if (last == after) break;
+        after = last;
+      }
+      return TranscriptView(lines: lines, fromCache: false);
+    } on AppFailure catch (failure) {
+      if (failure.code != 'network' && failure.code != 'serviceNotConfigured') {
+        rethrow;
+      }
+      final local = await app.history.localMessages(callId);
+      return TranscriptView(
+        lines: [
+          for (final line in local ?? const <CallTranscript>[])
+            ChatMessage(line.speaker, line.content, 'received'),
+        ],
+        fromCache: true,
+      );
+    }
+  }
+}
 
 /// How many calls one history page asks of the service (its own default).
 const _historyPageSize = 20;
@@ -215,7 +266,6 @@ class ScreenController {
   /// Whether the pages act for a hosted login. Photos are prepared, characters
   /// saved and calls started only for whoever is signed in.
   bool get signedIn => _runtime.account.state.signedIn;
-  String get profileId => _runtime.profileId;
   ViduPlatform get platform => _runtime.platform;
   File image(String path) => _runtime.local.image(path);
   Future<HostedCharacter?> character(String id, {String? editId}) async =>
@@ -238,18 +288,22 @@ class ScreenController {
   HostedCharacter newCharacter() =>
       HostedCharacter(id: const Uuid().v4(), revision: 0, name: '', prompt: '');
 
-  /// The template of a recommended role (CHAR-09): the service owns the
-  /// asset, so the draft only carries the official source and the prefilled
-  /// words. Nothing is saved until the form says so (CHAR-11).
-  Future<HostedCharacter> createOfficialCharacter(Json role) async {
-    final template = OfficialCharacter(role);
+  /// The template of a recommended role (CHAR-09): the service owns both the
+  /// asset and the pre-built words, so the draft only carries the official
+  /// source and the catalog's display fields. The persona is written here —
+  /// the catalog carries none. Nothing is saved until the form says so
+  /// (CHAR-11); the save then goes out under `official_character_id`
+  /// (POST /v1/characters) and the service answers a ready character.
+  Future<HostedCharacter> createOfficialCharacter(
+    OfficialCharacterEntry entry,
+  ) async {
     final character = HostedCharacter(
       id: const Uuid().v4(),
       revision: 0,
-      name: template.name,
-      prompt: template.persona,
-      summary: template.description,
-      officialCharacterId: template.id,
+      name: entry.name,
+      prompt: '',
+      summary: entry.description,
+      officialCharacterId: entry.id,
     );
     _templates[character.id] = character;
     return character;
@@ -261,7 +315,7 @@ class ScreenController {
 
   Future<void> deleteCharacter(String id) =>
       _runtime.hostedCharacters.delete(id);
-  Future<void> deleteCall(String id) => _runtime.local.deleteCall(id);
+  Future<void> deleteCall(String id) => _runtime.history.delete(id);
   Future<HostedCharacter> upload(HostedCharacter c, {String? editId}) =>
       _characters(editId).upload(c);
   Future<HostedCharacter> submitCharacter(
@@ -353,7 +407,7 @@ class ScreenController {
   Future<void> start(HostedCharacter c) async {
     final accountId = _runtime.account.accountId;
     if (accountId == null) throw const AppFailure('unauthorized');
-    final character = c.toCharacter(ownerId: accountId);
+    final character = c.toCharacter();
     validateCharacterDetails(character, platform: _runtime.platform);
     if (!character.ready) throw const AppFailure('characterIncomplete');
     await _runtime.calls.start(character, accountId);

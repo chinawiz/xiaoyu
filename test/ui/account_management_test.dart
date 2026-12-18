@@ -6,6 +6,8 @@ import 'package:xiaoyu/app/app.dart';
 import 'package:xiaoyu/domain/hosted_account.dart';
 import 'package:xiaoyu/domain/hosted_ports.dart';
 import 'package:xiaoyu/domain/models.dart';
+import 'package:xiaoyu/presentation/account_providers.dart'
+    show accountStateProvider;
 import 'package:xiaoyu/ui/account_management.dart';
 
 import '../support/fake_hosted_api.dart';
@@ -46,8 +48,11 @@ void main() {
         ),
       );
 
-      expect(find.text('岛屿来信'), findsOneWidget);
+      // The page names the account twice by choice: once as the page title
+      // and once in the nickname row it can be edited through.
+      expect(find.text('岛屿来信'), findsNWidgets(2));
       expect(find.text('ada@example.com'), findsOneWidget);
+      expect(find.byKey(const Key('account-nickname')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -175,6 +180,58 @@ void main() {
     expect(api.signOutCalls, [('session-1', 'access-1')]);
     expect(fixture.container.read(routerProvider).state.uri.path, '/login');
     expect(find.byKey(const Key('sign-in-title')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('deleting the account names the scope before it acts (AUTH-10)', (
+    tester,
+  ) async {
+    final api = FakeHostedApi();
+    await openAccount(tester, hosted: api);
+
+    // The confirmation names what goes and what stays, before any call.
+    await tester.tap(find.byKey(const Key('account-delete')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('角色、图片、对话内容立即删除'), findsOneWidget);
+    expect(find.textContaining('通话流水脱敏后保留'), findsOneWidget);
+
+    // Declining changes nothing.
+    await tester.tap(find.byKey(const Key('confirm-cancel')));
+    await tester.pumpAndSettle();
+    expect(api.deleteAccountCalls, isEmpty);
+
+    // Confirming deletes on the service, then ends this device's login.
+    await tester.tap(find.byKey(const Key('account-delete')).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-accept')));
+    await tester.pumpAndSettle();
+
+    expect(api.deleteAccountCalls, ['access-1']);
+    expect(api.accountDeleted, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the nickname sheet saves what it is given to the service', (
+    tester,
+  ) async {
+    final api = FakeHostedApi();
+    final fixture = await openAccount(tester, hosted: api);
+
+    await tester.tap(find.byKey(const Key('account-nickname')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('nickname-input')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('nickname-input')), '岛屿来信');
+    await tester.tap(find.byKey(const Key('nickname-save')));
+    await tester.pumpAndSettle();
+
+    expect(api.updateAccountCalls, ['岛屿来信']);
+    // The saved name is what the session now holds, and the page says it kept.
+    expect(
+      fixture.container.read(accountStateProvider).account?.nickname,
+      '岛屿来信',
+    );
+    expect(find.text('昵称已更新'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

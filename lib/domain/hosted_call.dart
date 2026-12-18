@@ -150,6 +150,12 @@ abstract interface class CallGateway {
   /// answers the call's current state without a second settlement (END-01).
   Future<CallStatus> finish(String callId);
 
+  /// Erases one call from the account's history (DELETE /v1/calls/{id}). The
+  /// service hides it from every device's pages; the settlement ledger stays,
+  /// redacted (PRD §5 删除服务端生效, AUTH-10). A call still going refuses
+  /// with `callActive` — hang up first.
+  Future<void> delete(String callId);
+
   /// Mints a fresh one-time control-channel ticket (POST /v1/calls/{id}/ticket).
   /// Refuses with `callEnded` once the call has none to come back to.
   Future<CallTicket> renewTicket(String callId);
@@ -162,4 +168,12 @@ abstract interface class CallGateway {
   /// The account's call history, one page at a time (GET /v1/calls). [before]
   /// is the previous page's `nextCursor`.
   Future<CallHistoryPage> history({DateTime? before, int? limit});
+
+  /// One page of a call's transcript, ascending by sequence (GET
+  /// /v1/calls/{id}/messages). [after] is the previous page's last `seq`.
+  Future<List<CallTranscript>> messages(
+    String callId, {
+    int? after,
+    int? limit,
+  });
 }

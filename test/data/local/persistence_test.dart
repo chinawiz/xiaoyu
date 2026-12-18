@@ -4,23 +4,26 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:xiaoyu/data/local/database.dart';
+import 'package:xiaoyu/data/local/hosted_character_cache.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/data/local/call_store.dart';
-import 'package:xiaoyu/data/character_repository.dart';
-import 'package:xiaoyu/data/services/vidu_api.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/domain/models.dart' as domain;
 import 'package:xiaoyu/domain/voice_catalog.dart';
 
 import '../../support/offline.dart';
 
-const character = domain.Character(
-  id: 'character',
+/// The hosted row the cache keeps: what a confirmed save leaves behind.
+const hosted = HostedCharacter(
+  id: 'srv-character',
+  revision: 1,
   name: 'Offline',
-  persona: 'Kind companion',
-  credentialId: 'account',
+  prompt: 'Kind companion',
   avatarId: 'avatar',
-  assetStatus: 'success',
+  assetStatus: AssetStatuses.success,
+  voice: VoiceSelection(VoiceProvider.doubao, 'zh_female_vv_uranus_bigtts'),
 );
+
 void main() {
   late Directory dir;
   late AppDatabase db;
@@ -39,40 +42,38 @@ void main() {
     dir.deleteSync(recursive: true);
   });
   test('Doubao voice and provider survive SQLite reopen and call snapshot persistence', () async {
-    final doubao = character.copyWith(
-      voiceProvider: VoiceProvider.doubao,
-      voice: 'zh_female_vv_uranus_bigtts',
-    );
-    await local.saveCharacter(doubao);
-    await calls.begin('doubao-call', doubao, ownerId: 'account');
+    final doubao = hosted;
+    await HostedCharacterCache(db).save('account', doubao);
+    await calls.begin('doubao-call', doubao.toCharacter(), ownerId: 'account');
     await db.close();
     db = AppDatabase.forTesting(
       NativeDatabase(File('${dir.path}/test.sqlite')),
     );
     local = LocalRepository(db, dir);
-    final restored = (await local.character(character.id))!;
-    expect(restored.voiceProvider, VoiceProvider.doubao);
-    expect(restored.voice, doubao.voice);
-    expect(restored.id, character.id);
+    final restored = (await HostedCharacterCache(db)
+        .character('account', hosted.id))!;
+    expect(restored.voice.provider, VoiceProvider.doubao);
+    expect(restored.voice.id, doubao.voice.id);
+    expect(restored.id, hosted.id);
     expect(
-      restored.copyWith(name: 'Changed').voiceProvider,
+      restored.copyWith(name: 'Changed').voice.provider,
       VoiceProvider.doubao,
     );
     final snapshot = (await local.watchCalls().first).single.characterSnapshot;
     expect(snapshot, contains('"voiceProvider":"doubao"'));
-    expect(snapshot, contains(doubao.voice));
+    expect(snapshot, contains(doubao.voice.id));
     // The call session itself is the service's to assemble now; what the app
     // owes it is the voice and provider surviving a restart unchanged.
-    expect(restored.voiceProvider, VoiceProvider.doubao);
-    domain.validateCharacterDetails(restored);
+    expect(restored.voice.provider, VoiceProvider.doubao);
+    domain.validateCharacterDetails(restored.toCharacter());
   });
   test('profile, character, message and usage survive closing and reopening SQLite', () async {
     final profile = await local.profileId();
     expect(await local.profileId(), profile);
-    await local.saveCharacter(character);
-    await calls.begin('call', character, ownerId: 'account');
+    await HostedCharacterCache(db).save('account', hosted);
+    await calls.begin('call', hosted.toCharacter(), ownerId: 'account');
     await calls.update('call', {
-      'liveId': 'live',
+      'serverCallId': 'srv-call',
       'phase': 'connected',
       'readyAt': DateTime.utc(2026),
       'releasedAt': DateTime.utc(2026, 1, 2),
@@ -91,16 +92,16 @@ void main() {
     local = LocalRepository(db, dir);
     calls = DriftCallStore(local);
     expect(await local.profileId(), profile);
-    expect((await local.character('character'))!.name, 'Offline');
-    expect((await local.watchCharacters().first).single.id, character.id);
+    expect(
+      (await HostedCharacterCache(db).character('account', hosted.id))!.name,
+      'Offline',
+    );
+    expect(
+      (await HostedCharacterCache(db).characters('account')).single.id,
+      hosted.id,
+    );
     expect((await local.watchCalls().first).single.creditsCost, '18');
     expect((await local.watchMessages('call').first).single.delivery, 'sent');
-    expect(
-      (await db.select(db.settings).get()).any(
-        (r) => r.value.contains('test-only-key'),
-      ),
-      isFalse,
-    );
     await expectLater(
       local.deleteCall('call'),
       throwsA(isA<domain.AppFailure>()),
@@ -109,50 +110,28 @@ void main() {
     expect(await calls.hasUnresolved(), isFalse);
     await local.deleteCall('call');
     expect(await local.watchMessages('call').first, isEmpty);
-    await local.deleteCharacter(character.id);
-    expect(await local.character(character.id), isNull);
   });
-  test(
-    'credential profiles isolate resource references and secure persistence',
-    () async {
-      final secure = MemorySecure();
-      final credentials = CredentialRepository(local, secure: secure);
-      await credentials.save(
-        '  test-only-key  ',
-        remember: true,
-        sameAccount: false,
-      );
-      final firstId = credentials.currentId!;
-      final restored = CredentialRepository(local, secure: secure);
-      await restored.load();
-      expect(restored.current!.id, firstId);
-      expect(restored.remembered, isTrue);
-      await restored.save(
-        'another-test-only-key',
-        remember: false,
-        sameAccount: true,
-      );
-      expect(restored.currentId, firstId);
-      expect(secure.values.containsKey('vidu.$firstId'), isFalse);
-      await restored.save(
-        'third-test-only-key',
-        remember: true,
-        sameAccount: false,
-      );
-      expect(restored.currentId, isNot(firstId));
-      expect(await restored.forId(firstId), isNull);
-      expect(
-        (await restored.forId(restored.currentId!))!.id,
-        restored.currentId,
-      );
-      await restored.clear();
-      expect(restored.current, isNull);
-      await expectLater(
-        restored.save(' ', remember: false, sameAccount: true),
-        throwsA(isA<domain.AppFailure>()),
-      );
-    },
-  );
+  test('clearAccountData wipes every hosted mirror but keeps device settings', () async {
+    await HostedCharacterCache(db).save('account', hosted);
+    await calls.begin('call', hosted.toCharacter(), ownerId: 'account');
+    await calls.update('call', {'phase': 'ended', 'endConfirmed': true});
+    await calls.message('call', 'message', 'user', 'Hello', 'sent');
+    await local.setSetting('language', 'zh');
+    // The profile id the app writes on first open.
+    await local.setSetting('profileId', 'device-profile');
+    // An interrupted edit record: wiped with everything else about the account.
+    await local.setSetting('hostedCharacterEdit.e1', '{"published": false}');
+
+    await local.clearAccountData();
+
+    expect(await HostedCharacterCache(db).characters('account'), isEmpty);
+    expect(await local.watchCalls().first, isEmpty);
+    expect(await local.watchMessages('call').first, isEmpty);
+    expect(await local.setting('hostedCharacterEdit.e1'), isNull);
+    // Not account data: the device's own choices stay.
+    expect(await local.setting('language'), 'zh');
+    expect(await local.setting('profileId'), isNotNull);
+  });
   test('image import validates size/type and keeps relative paths', () async {
     final picked = File('${dir.path}/photo.png')..writeAsBytesSync([1, 2, 3]);
     final path = await local.importImage(XFile(picked.path), 'character');
@@ -197,61 +176,4 @@ void main() {
       throwsA(isA<domain.AppFailure>()),
     );
   });
-  test(
-    'character operations preserve draft/persona and enforce account ownership',
-    () async {
-      final secure = MemorySecure(),
-          credentials = CredentialRepository(local, secure: MemorySecure());
-      await credentials.save(
-        'test-only-key',
-        remember: false,
-        sameAccount: false,
-      );
-      final image = File('${dir.path}/original.png')
-        ..writeAsBytesSync([1, 2, 3]);
-      final client = offlineDio(
-        (o) => jsonBody(
-          o.path.endsWith('/avatars') && o.method == 'GET'
-              ? {
-                  'avatars': [
-                    {'id': 'asset'},
-                  ],
-                }
-              : {
-                  'avatar': {'id': 'asset', 'status': 11},
-                },
-        ),
-      );
-      final api = ViduApi(client: client);
-      addTearDown(api.dispose);
-      final repo = CharacterRepository(local, credentials, api);
-      final draft = character.copyWith(imagePath: image.path);
-      final uploaded = await repo.upload(draft);
-      expect(uploaded.credentialId, credentials.currentId);
-      expect(uploaded.persona, draft.persona);
-      expect((await repo.refresh(uploaded)).assetStatus, 'success');
-      expect(await repo.existing(), hasLength(1));
-      await repo.verifyOriginalAccount('test-only-key');
-      await expectLater(
-        repo.refresh(character),
-        throwsA(isA<domain.AppFailure>()),
-      );
-      await expectLater(
-        repo.upload(character),
-        throwsA(isA<domain.AppFailure>()),
-      );
-      for (final pair in {
-        '1': 'created',
-        '6': 'processing',
-        '11': 'success',
-        '12': 'failed',
-        '?': 'draft',
-      }.entries) {
-        expect(repo.assetStatus(pair.key), pair.value);
-      }
-      await credentials.clear();
-      await expectLater(repo.existing(), throwsA(isA<domain.AppFailure>()));
-      expect(secure.values, isEmpty);
-    },
-  );
 }

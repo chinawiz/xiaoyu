@@ -24,6 +24,7 @@ enum ErrorErrorModel
   unauthorized(r'unauthorized'),
   notFound(r'notFound'),
   tooManyCharacters(r'tooManyCharacters'),
+  sensitiveWord(r'sensitiveWord'),
   imageTooLarge(r'imageTooLarge'),
   platformUnavailable(r'platformUnavailable'),
   characterNotReady(r'characterNotReady'),

@@ -870,4 +870,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateRecheck => 'Check again';
+
+  @override
+  String get noOfficialCharacters => 'No recommended characters yet';
+
+  @override
+  String get usageTitle => 'Quota & usage';
+
+  @override
+  String get usageEntries => 'Usage details';
+
+  @override
+  String quotaKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'grant': 'Granted',
+      'freeze': 'Held for a call',
+      'settle': 'Call settled',
+      'refund': 'Hold released',
+      'adjust': 'Adjusted',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String quotaDeltaGain(String minutes) {
+    return '+$minutes min';
+  }
+
+  @override
+  String quotaDeltaSpend(String minutes) {
+    return '−$minutes min';
+  }
+
+  @override
+  String quotaBalanceAfter(String minutes) {
+    return '$minutes min left after this';
+  }
+
+  @override
+  String get noQuotaEntries => 'No quota movements yet';
+
+  @override
+  String get quotaLoadOlder => 'Load older entries';
+
+  @override
+  String get nickname => 'Nickname';
+
+  @override
+  String get editNickname => 'Edit nickname';
+
+  @override
+  String get nicknameSaved => 'Nickname updated';
+
+  @override
+  String get nicknameHint =>
+      'Up to 40 characters. Leaving it empty clears the nickname.';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountHint =>
+      'This cannot be undone. Characters, pictures and conversation content are deleted at once, and every device\'s login ends immediately. Call records stay behind with the account details removed — they can no longer be linked to you. Signing up again with the same email starts a brand-new account.';
+
+  @override
+  String get purchase => 'Top up';
 }

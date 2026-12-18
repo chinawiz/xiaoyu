@@ -14,6 +14,18 @@ final accountSessionProvider = Provider<AccountSession>((ref) {
   return session;
 });
 
+/// Deleting the account for good, end to end (AUTH-10): the service takes the
+/// account and its data first, then this device's mirrors of it go. Pages ask
+/// here; the layers behind it stay out of the pages.
+final accountDeletionProvider = Provider<Future<void> Function()>((ref) {
+  final session = ref.watch(accountSessionProvider);
+  final app = ref.watch(runtime.runtimeProvider);
+  return () async {
+    await session.deleteAccount();
+    await app.clearAccountData();
+  };
+});
+
 /// What to show about the login: the state as the session has it now, then every change
 /// to it. It is there as soon as it is asked for, and changes in the same moment the
 /// login does.

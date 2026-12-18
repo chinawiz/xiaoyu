@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -42,40 +40,6 @@ class LocalRepository {
     return value;
   }
 
-  Stream<List<domain.Character>> watchCharacters() =>
-      (db.select(
-        db.characters,
-      )..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])).watch().map(
-        (rows) => rows
-            .map(
-              (r) => domain.Character.fromJson(
-                domain.jsonObject(jsonDecode(r.config)),
-              ),
-            )
-            .toList(),
-      );
-  Future<domain.Character?> character(String id) async {
-    final row = await (db.select(
-      db.characters,
-    )..where((t) => t.id.equals(id))).getSingleOrNull();
-    return row == null
-        ? null
-        : domain.Character.fromJson(domain.jsonObject(jsonDecode(row.config)));
-  }
-
-  Future<void> saveCharacter(domain.Character c) async => db
-      .into(db.characters)
-      .insertOnConflictUpdate(
-        CharactersCompanion.insert(
-          id: c.id,
-          credentialId: c.credentialId,
-          name: c.name,
-          config: jsonEncode(c.toJson()),
-          updatedAt: DateTime.now().toUtc(),
-        ),
-      );
-  Future<void> deleteCharacter(String id) async =>
-      (db.delete(db.characters)..where((t) => t.id.equals(id))).go();
   File image(String relative) => File(p.join(root.path, relative));
   Future<String> importRemoteImage(String url, String characterId) async {
     final uri = Uri.tryParse(url);
@@ -173,6 +137,24 @@ class LocalRepository {
     await (db.delete(db.messages)..where((t) => t.callId.equals(id))).go();
     await (db.delete(db.calls)..where((t) => t.id.equals(id))).go();
   });
+
+  /// Wipes every local mirror of an account's hosted data: the character
+  /// cache, the call rows and their conversation content, and any working
+  /// copies still open. Called after the service confirmed DELETE /v1/me
+  /// (AUTH-10): the service has deleted the data for good, so nothing here may
+  /// keep showing it. Interrupted edit records go too. Language and device
+  /// settings are not account data and stay.
+  Future<void> clearAccountData() async => db.transaction(() async {
+    await (db.delete(db.hostedCharacters)).go();
+    await (db.delete(db.messages)).go();
+    await (db.delete(db.calls)).go();
+    await (db.delete(db.settings)..where(
+          (t) =>
+              t.key.like('characterEdit.%') |
+              t.key.like('hostedCharacterEdit.%'),
+        ))
+        .go();
+  });
   static Future<LocalRepository> open() async {
     final root = await getApplicationSupportDirectory();
     final repo = LocalRepository(AppDatabase(), root);
@@ -180,58 +162,5 @@ class LocalRepository {
     await repo.clearEditingSessions();
     await repo.profileId();
     return repo;
-  }
-}
-
-class CredentialRepository {
-  CredentialRepository(this.local, {FlutterSecureStorage? secure})
-    : secure = secure ?? const FlutterSecureStorage();
-  final LocalRepository local;
-  final FlutterSecureStorage secure;
-  domain.Credential? current;
-  String? currentId;
-  bool remembered = false;
-  Future<void> load() async {
-    currentId = await local.setting('credentialId');
-    remembered = await local.setting('rememberKey') == 'true';
-    if (currentId != null && remembered) {
-      final key = await secure.read(key: 'vidu.$currentId');
-      if (key != null) current = domain.Credential(currentId!, key);
-    }
-  }
-
-  Future<domain.Credential?> forId(String id) async {
-    if (current?.id == id) return current;
-    final key = await secure.read(key: 'vidu.$id');
-    return key == null ? null : domain.Credential(id, key);
-  }
-
-  Future<void> save(
-    String key, {
-    required bool remember,
-    required bool sameAccount,
-  }) async {
-    key = key.trim();
-    if (key.isEmpty) throw const domain.AppFailure('missingKey');
-    final oldId = currentId;
-    final id = sameAccount && oldId != null ? oldId : ids.v4();
-    // Persist a requested secret before advertising it as available in metadata.
-    if (remember) {
-      await secure.write(key: 'vidu.$id', value: key);
-    } else {
-      await secure.delete(key: 'vidu.$id');
-    }
-    await local.setSetting('credentialId', id);
-    await local.setSetting('rememberKey', '$remember');
-    currentId = id;
-    current = domain.Credential(id, key);
-    remembered = remember;
-  }
-
-  Future<void> clear() async {
-    if (currentId != null) await secure.delete(key: 'vidu.$currentId');
-    current = null;
-    remembered = false;
-    await local.setSetting('rememberKey', 'false');
   }
 }

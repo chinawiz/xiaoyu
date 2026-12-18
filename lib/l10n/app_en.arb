@@ -289,5 +289,49 @@
     }
   },
   "updateDismiss": "Got it",
-  "updateRecheck": "Check again"
+  "updateRecheck": "Check again",
+  "noOfficialCharacters": "No recommended characters yet",
+  "usageTitle": "Quota & usage",
+  "usageEntries": "Usage details",
+  "quotaKind": "{kind, select, grant{Granted} freeze{Held for a call} settle{Call settled} refund{Hold released} adjust{Adjusted} other{}}",
+  "@quotaKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "quotaDeltaGain": "+{minutes} min",
+  "@quotaDeltaGain": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "quotaDeltaSpend": "−{minutes} min",
+  "@quotaDeltaSpend": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "quotaBalanceAfter": "{minutes} min left after this",
+  "@quotaBalanceAfter": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "noQuotaEntries": "No quota movements yet",
+  "quotaLoadOlder": "Load older entries",
+  "nickname": "Nickname",
+  "editNickname": "Edit nickname",
+  "nicknameSaved": "Nickname updated",
+  "nicknameHint": "Up to 40 characters. Leaving it empty clears the nickname.",
+  "deleteAccount": "Delete account",
+  "deleteAccountHint": "This cannot be undone. Characters, pictures and conversation content are deleted at once, and every device's login ends immediately. Call records stay behind with the account details removed — they can no longer be linked to you. Signing up again with the same email starts a brand-new account.",
+  "purchase": "Top up"
 }

@@ -13,7 +13,7 @@ import 'package:wenyan_api/src/model/quota_entry.dart' as _i4;
 @_i2.immutable
 class QuotaEntries extends _i1.ObjectParameterEncodable
     implements _i1.UriEncodable {
-  const QuotaEntries({required this.entries});
+  const QuotaEntries({required this.entries, required this.nextCursor});
 
   factory QuotaEntries.fromSimple(
     _i3.String? value, {
@@ -32,6 +32,9 @@ class QuotaEntries extends _i1.ObjectParameterEncodable
           .decodeJsonList<_i3.Object?>(context: r'QuotaEntries.entries')
           .map(_i4.QuotaEntry.fromJson)
           .toList(),
+      nextCursor: _$map[r'next_cursor'].decodeJsonNullableString(
+        context: r'QuotaEntries.next_cursor',
+      ),
     );
   }
 
@@ -44,17 +47,33 @@ class QuotaEntries extends _i1.ObjectParameterEncodable
     );
   }
 
-  /// 按时间倒序的一页明细。 - unauthorized - notFound - tooManyCharacters - imageTooLarge - platformUnavailable - internal
+  /// 按时间倒序的一页明细。
   final _i3.List<_i4.QuotaEntry> entries;
+
+  /// 下一页的 `before` 值（更早条目的游标）；没有更早的条目时为 null。
+  final _i3.String? nextCursor;
 
   @_i3.override
   _i3.Object? toJson() => {
     r'entries': this.entries.map((e) => e.toJson()).toList(),
+    r'next_cursor': this.nextCursor,
   };
 
-  QuotaEntries Function({_i3.List<_i4.QuotaEntry>? entries}) get copyWith {
-    return ({_i3.List<_i4.QuotaEntry>? entries}) =>
-        QuotaEntries(entries: entries ?? this.entries);
+  QuotaEntries Function({
+    _i3.List<_i4.QuotaEntry>? entries,
+    _i3.String? nextCursor,
+  })
+  get copyWith {
+    const _i3.Object _sentinel = _i3.Object();
+    return ({
+      _i3.List<_i4.QuotaEntry>? entries,
+      _i3.Object? nextCursor = _sentinel,
+    }) => QuotaEntries(
+      entries: entries ?? this.entries,
+      nextCursor: _i3.identical(nextCursor, _sentinel)
+          ? this.nextCursor
+          : (nextCursor as _i3.String?),
+    );
   }
 
   @_i3.override
@@ -62,13 +81,14 @@ class QuotaEntries extends _i1.ObjectParameterEncodable
     if (_i3.identical(this, other)) return true;
     const _$deepEquals = _i5.DeepCollectionEquality();
     return other is QuotaEntries &&
-        _$deepEquals.equals(other.entries, this.entries);
+        _$deepEquals.equals(other.entries, this.entries) &&
+        other.nextCursor == this.nextCursor;
   }
 
   @_i3.override
   _i3.int get hashCode {
     const deepEquals = _i5.DeepCollectionEquality();
-    return deepEquals.hash(this.entries);
+    return _i3.Object.hashAll([deepEquals.hash(this.entries), this.nextCursor]);
   }
 
   _i1.EncodingShape get currentEncodingShape => _i1.EncodingShape.complex;

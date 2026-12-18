@@ -52,8 +52,3 @@ abstract interface class RtcSession {
   Future<void> route(String route);
   Future<void> dispose();
 }
-
-abstract interface class LiveApi {
-  Future<Json> createLive(Credential credential, Json body);
-  Future<Json> getLive(Credential credential, String id);
-}

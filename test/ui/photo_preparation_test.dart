@@ -70,7 +70,12 @@ void main() {
             runtimeProvider.overrideWithValue(fixture.app),
             screenAwakeProvider.overrideWithValue((_) async {}),
             controllerProvider.overrideWithValue(controller),
-            officialCatalogProvider.overrideWith((ref) async => []),
+            officialCatalogProvider.overrideWith(
+              (ref) async => const OfficialCharacterCatalog(
+                version: 'fake-official-1',
+                items: [],
+              ),
+            ),
           ],
         );
         addTearDown(container.dispose);

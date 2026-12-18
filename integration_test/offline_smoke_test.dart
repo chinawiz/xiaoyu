@@ -22,7 +22,6 @@ import 'package:xiaoyu/data/local/database.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/data/local/call_store.dart';
 import 'package:xiaoyu/data/services/secure_login_store.dart';
-import 'package:xiaoyu/data/services/vidu_api.dart';
 import 'package:xiaoyu/data/local/hosted_character_cache.dart';
 import 'package:xiaoyu/domain/hosted_account.dart';
 import 'package:xiaoyu/domain/hosted_character.dart';
@@ -194,7 +193,6 @@ void main() {
       portrait.dispose();
       picture.dispose();
       final character = fake.character.copyWith(imagePath: 'portrait.png');
-      await local.saveCharacter(character);
       // The role the pages read lives on the hosted side (CHAR-05); the fake
       // service lists it and the account's cache keeps what it confirmed.
       final hostedRole = HostedCharacter(
@@ -206,12 +204,15 @@ void main() {
         assetStatus: AssetStatuses.success,
         imagePath: 'portrait.png',
       );
+      await HostedCharacterCache(db).save('offline-user', hostedRole);
       final profile = await local.profileId();
       await db.close();
       db = open();
       local = LocalRepository(db, dir);
       expect(
-        (await local.character(fake.character.id))!.persona,
+        (await HostedCharacterCache(
+          db,
+        ).character('offline-user', hostedRole.id))!.prompt,
         fake.character.persona,
       );
       expect(await local.profileId(), profile);
@@ -242,11 +243,6 @@ void main() {
       final secure = MemorySecure();
       final app = AppRuntime(
         local,
-        CredentialRepository(local, secure: secure),
-        ViduApi(
-          client: offlineDio((_) => throw StateError('Unexpected HTTP route')),
-        ),
-        profile,
         callsOverride: coordinator,
         hosted: hostedApi,
         sessionStorage: secure,
@@ -286,15 +282,17 @@ void main() {
           ),
           presenceAnimationProvider.overrideWithValue(false),
           officialCatalogProvider.overrideWith(
-            (ref) async => [
-              for (var i = 0; i < 4; i++)
-                {
-                  'id': 'offline-role-$i',
-                  'name': 'Offline $i',
-                  'image_uri': '',
-                  'system_prompt': 'Offline companion prompt $i',
-                },
-            ],
+            (ref) async => OfficialCharacterCatalog(
+              version: 'fake-official-1',
+              items: [
+                for (var i = 0; i < 4; i++)
+                  OfficialCharacterEntry(
+                    id: 'offline-role-$i',
+                    name: 'Offline $i',
+                    description: 'Offline companion prompt $i',
+                  ),
+              ],
+            ),
           ),
         ],
       );
@@ -382,7 +380,16 @@ void main() {
         isEmpty,
       );
       expect(find.text('Offline 0'), findsOneWidget);
-      expect(find.text('Offline companion prompt 0'), findsOneWidget);
+      // CHAR-11: a recommendation invents no persona. The entry's own words
+      // sit in the summary behind advanced settings; the prompt field the
+      // person writes starts empty, so nothing here reads like a prefill.
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('persona-input')))
+            .controller!
+            .text,
+        isEmpty,
+      );
       expect(
         container.read(routerProvider).state.uri.path,
         startsWith('/edit/'),

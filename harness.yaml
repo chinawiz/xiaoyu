@@ -20,8 +20,6 @@ required_tests:
   - test/app/call_screen_awake_test.dart
   - test/application/call_coordinator_test.dart
   - test/data/services/agora_rtc_test.dart
-  - test/data/services/vidu_api_test.dart
-  - test/data/services/vidu_signaling_test.dart
   - test/data/local/persistence_test.dart
   - test/ui/layout_matrix_test.dart
   - test/ui/easy_controls_test.dart
@@ -31,7 +29,7 @@ required_tests:
   - test/ui/call_duration_test.dart
   - test/ui/avatar_status_sync_test.dart
   - test/presentation/avatar_status_sync_test.dart
-  - test/data/character_preparation_test.dart
+  - test/ui/character_draft_test.dart
   - test/presentation/quick_actions_test.dart
   - test/ui/modal_test.dart
   - test/ui/golden_test.dart

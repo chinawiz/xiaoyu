@@ -193,6 +193,82 @@ void main() {
       );
     },
   );
+
+  test('server messages read through into the device table', () async {
+    await history.page(); // one mirrored call row anchors the messages
+    gateway.messagePages.add([
+      const CallTranscript(seq: 1, speaker: 'user', content: '你好'),
+      const CallTranscript(seq: 2, speaker: 'assistant', content: '你好呀'),
+    ]);
+
+    final lines = await history.serverMessages('call-1');
+
+    expect(gateway.messageRequests.single.callId, 'call-1');
+    expect(gateway.messageRequests.single.after, isNull);
+    expect(lines, hasLength(2));
+    // The fetched page lives in this device's table, anchored to the call row,
+    // so an offline read answers the same words.
+    final offline = await history.localMessages('call-1');
+    expect(offline, hasLength(2));
+    expect(offline?.last.content, '你好呀');
+  });
+
+  test('an offline transcript answers by either id, or not at all', () async {
+    await history.page(); // call-1 mirrored under its server id
+    gateway.messagePages.add([
+      const CallTranscript(seq: 1, speaker: 'user', content: '在吗'),
+    ]);
+    await history.serverMessages('call-1');
+
+    // The service's id and this device's row id both reach the same lines.
+    final byServer = await history.localMessages('call-1');
+    expect(byServer, isNotNull);
+    final row = await (db.select(
+      db.calls,
+    )..where((t) => t.serverCallId.equals('call-1'))).getSingle();
+    final byLocal = await history.localMessages(row.id);
+    expect(byLocal, hasLength(1));
+    expect(byLocal?.first.content, '在吗');
+
+    // A call this device never saw answers nothing, not an empty call.
+    expect(await history.localMessages('never-heard-of'), isNull);
+  });
+
+  test(
+    'a delete acts on the service first, then the mirrored rows go',
+    () async {
+      await history.page(); // call-1 mirrored, with its transcript alongside
+      gateway.messagePages.add([
+        const CallTranscript(seq: 1, speaker: 'user', content: '在吗'),
+      ]);
+      await history.serverMessages('call-1');
+
+      await history.delete('call-1');
+
+      // The service was asked by the id the page carried, and this device's
+      // rows for that call (the call and its lines) are gone with it. The
+      // page's OTHER call stays — deletion is per record, not a wipe.
+      expect(gateway.deleteCalls, ['call-1']);
+      expect(await history.localMessages('call-1'), isNull);
+      final rows = await db.select(db.calls).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.serverCallId, 'call-2');
+    },
+  );
+
+  test('a refused delete leaves every local row exactly as it was', () async {
+    await history.page();
+    gateway.deleteFailure = const AppFailure('callActive', status: 409);
+
+    await expectLater(
+      history.delete('call-1'),
+      throwsA(isA<AppFailure>().having((e) => e.code, 'code', 'callActive')),
+    );
+
+    // Still here: the service refused, so this device mirrors its truth.
+    expect(await history.localMessages('call-1'), isNotNull);
+    expect(await db.select(db.calls).get(), hasLength(2));
+  });
 }
 
 /// A gateway that answers history from a script and records what was asked.
@@ -212,6 +288,32 @@ class FakeGatewayForHistory implements CallGateway {
 
   @override
   Future<CallStatus> status(String callId) => throw UnimplementedError();
+
+  final deleteCalls = <String>[];
+  Object? deleteFailure;
+
+  @override
+  Future<void> delete(String callId) async {
+    deleteCalls.add(callId);
+    if (deleteFailure case final failure?) throw failure;
+  }
+
+  /// What `messages` answers for a call, in order; emptied as they are used.
+  final messagePages = <List<CallTranscript>>[];
+  Object? messagesFailure;
+  final messageRequests = <({String callId, int? after, int? limit})>[];
+
+  @override
+  Future<List<CallTranscript>> messages(
+    String callId, {
+    int? after,
+    int? limit,
+  }) async {
+    messageRequests.add((callId: callId, after: after, limit: limit));
+    if (messagesFailure case final failure?) throw failure;
+    if (messagePages.isEmpty) return const [];
+    return messagePages.removeAt(0);
+  }
 
   @override
   Future<CallStatus> finish(String callId) => throw UnimplementedError();

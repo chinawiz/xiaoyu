@@ -1399,4 +1399,160 @@ void main() {
       expect(connections, hasLength(1));
     });
   });
+
+  group('account changes and the quota ledger', () {
+    test('a nickname rides PATCH /v1/me as the body, and reads back', () async {
+      final (api, sent, _) = service(
+        agreed((_) => throw StateError('unexpected')),
+      );
+
+      final account = await api.updateAccount('test-access', nickname: '岛屿来信');
+
+      final request = sent.single;
+      expect(request.method, 'PATCH');
+      expect(request.uri.path, '/v1/me');
+      expect(request.headers['authorization'], 'Bearer test-access');
+      expect(body(request), {'nickname': '岛屿来信'});
+      expect(account.nickname, 'Ada');
+    });
+
+    test(
+      'no nickname and an empty one both clear the field, not the name',
+      () async {
+        final (api, sent, _) = service(
+          agreed((_) => throw StateError('unexpected')),
+        );
+
+        await api.updateAccount('test-access');
+        await api.updateAccount('test-access', nickname: '');
+
+        expect(sent, hasLength(2));
+        expect(body(sent[0]), {'nickname': null});
+        expect(body(sent[1]), {'nickname': null});
+      },
+    );
+
+    test('a named refusal of the profile update keeps its name', () async {
+      // A bare answer table, not `agreed`: its /v1/me branch would take this
+      // request before the refusal could.
+      final (api, _, _) = service(
+        (request) => jsonBody({'error': 'invalidRequest'}, 400),
+      );
+
+      final failure = await failureOf(
+        api.updateAccount('test-access', nickname: '太长的一个名字'),
+      );
+      expect(failure?.code, 'invalidRequest');
+    });
+
+    test('closing the account is DELETE /v1/me and answers nothing', () async {
+      final (api, sent, _) = service(
+        (request) => ResponseBody.fromString('', 204),
+      );
+
+      await api.deleteAccount('test-access');
+
+      final request = sent.single;
+      expect(request.method, 'DELETE');
+      expect(request.uri.path, '/v1/me');
+      expect(request.headers['authorization'], 'Bearer test-access');
+    });
+
+    test('quota entries ask one page and read the ledger', () async {
+      final (api, sent, _) = service(
+        agreed(
+          (request) => request.uri.path == '/v1/quota/entries'
+              ? jsonBody({
+                  'entries': [
+                    {
+                      'id': 2,
+                      'delta_seconds': -30,
+                      'balance_after_seconds': 270,
+                      'kind': 'settle',
+                      'call_id': 'srv-call-1',
+                      'reason': null,
+                      'created_at': '2026-01-01T12:05:00Z',
+                    },
+                    {
+                      'id': 1,
+                      'delta_seconds': 600,
+                      'balance_after_seconds': 600,
+                      'kind': 'grant',
+                      'call_id': null,
+                      'reason': 'invitation',
+                      'created_at': '2026-01-01T11:00:00Z',
+                    },
+                  ],
+                  'next_cursor': '2026-01-01T11:00:00Z',
+                })
+              : throw StateError('unexpected'),
+        ),
+      );
+
+      final page = await api.quotaEntries('test-access');
+
+      final request = sent.single;
+      expect(request.method, 'GET');
+      expect(request.uri.path, '/v1/quota/entries');
+      expect(request.uri.queryParameters['limit'], '20');
+      expect(request.uri.queryParameters.containsKey('before'), isFalse);
+      expect(page.entries, hasLength(2));
+      expect(page.entries.first.id, 2);
+      expect(page.entries.first.kind, 'settle');
+      expect(page.entries.first.callId, 'srv-call-1');
+      expect(page.entries.last.kind, 'grant');
+      expect(page.entries.last.reason, 'invitation');
+      expect(page.nextCursor, '2026-01-01T11:00:00Z');
+    });
+
+    test('an older page asks with the cursor it was handed', () async {
+      final (api, sent, _) = service(
+        agreed(
+          (request) => request.uri.path == '/v1/quota/entries'
+              ? jsonBody({'entries': <Object?>[], 'next_cursor': null})
+              : throw StateError('unexpected'),
+        ),
+      );
+
+      final page = await api.quotaEntries(
+        'test-access',
+        before: '2026-01-01T11:00:00Z',
+        limit: 5,
+      );
+
+      expect(sent.single.uri.queryParameters['before'], '2026-01-01T11:00:00Z');
+      expect(sent.single.uri.queryParameters['limit'], '5');
+      expect(page.entries, isEmpty);
+      expect(page.nextCursor, isNull);
+    });
+
+    test(
+      'a ledger kind this build does not know is a protocol failure',
+      () async {
+        final (api, _, _) = service(
+          agreed(
+            (request) => request.uri.path == '/v1/quota/entries'
+                ? jsonBody({
+                    'entries': [
+                      {
+                        'id': 1,
+                        'delta_seconds': 10,
+                        'balance_after_seconds': 10,
+                        'kind': 'mystery',
+                        'call_id': null,
+                        'reason': null,
+                        'created_at': '2026-01-01T11:00:00Z',
+                      },
+                    ],
+                    'next_cursor': null,
+                  })
+                : throw StateError('unexpected'),
+          ),
+        );
+
+        final failure = await failureOf(api.quotaEntries('test-access'));
+        expect(failure?.code, 'protocol');
+      },
+    );
+  });
 }

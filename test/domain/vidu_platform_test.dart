@@ -28,12 +28,11 @@ void main() {
     expect(() => ViduPlatform.named('overseas'), throwsArgumentError);
   });
 
-  test('each environment owns its hosts and Doubao text dialogue', () {
-    expect(ViduPlatform.cn.apiHost, 'api.vidu.cn');
-    expect(ViduPlatform.cn.catalogHost, 'service.vidu.cn');
+  test('the environments differ exactly in Doubao text dialogue', () {
+    // The hosted service talks to the platform on the app's behalf, so no
+    // host is named here; the client only owns which voice catalogs are
+    // valid where.
     expect(ViduPlatform.cn.doubaoTextChat, isFalse);
-    expect(ViduPlatform.intl.apiHost, 'api.vidu.com');
-    expect(ViduPlatform.intl.catalogHost, 'service.vidu.com');
     expect(ViduPlatform.intl.doubaoTextChat, isTrue);
   });
 

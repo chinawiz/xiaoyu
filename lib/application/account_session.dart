@@ -177,6 +177,32 @@ class AccountSession implements HostedSession {
     }
   }
 
+  /// Saves the profile (PATCH /v1/me) and keeps the session's account as the
+  /// service now has it, so every page reading the login sees the new name.
+  /// The service trims and bounds the nickname itself; its refusal comes back
+  /// by its own name (`invalidRequest` past forty characters).
+  Future<Account> updateNickname(String nickname) async {
+    final account = await authorized(
+      (accessToken) => _api.updateAccount(accessToken, nickname: nickname),
+    );
+    _set(AccountState(account: account));
+    return account;
+  }
+
+  /// Deletes the account on the service (DELETE /v1/me) and ends the login on
+  /// this device. Unrecoverable: characters, images and conversation content
+  /// are gone at once, the call ledger survives only redacted. The device's
+  /// local mirrors of the deleted data are wiped by the caller afterwards
+  /// (`AppRuntime.clearAccountData`) — a local wipe can never stand in for the
+  /// service's own deletion.
+  Future<void> deleteAccount() async {
+    await restore();
+    final tokens = _tokens;
+    if (tokens == null) throw const AppFailure('unauthorized');
+    await authorized(_api.deleteAccount);
+    await _end();
+  }
+
   Future<void> _end() async {
     _tokens = null;
     await _store.clear();

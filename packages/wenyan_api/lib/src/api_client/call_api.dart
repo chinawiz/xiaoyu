@@ -2,27 +2,30 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
-import 'dart:core' as _i8;
+import 'dart:core' as _i9;
 
-import 'package:dio/dio.dart' as _i11;
-import 'package:tonik_util/tonik_util.dart' as _i9;
-import 'package:wenyan_api/src/model/call_create_request.dart' as _i13;
+import 'package:dio/dio.dart' as _i12;
+import 'package:tonik_util/tonik_util.dart' as _i10;
+import 'package:wenyan_api/src/model/call_create_request.dart' as _i14;
 import 'package:wenyan_api/src/operation/create_call.dart' as _i3;
-import 'package:wenyan_api/src/operation/end_call.dart' as _i5;
+import 'package:wenyan_api/src/operation/delete_call.dart' as _i5;
+import 'package:wenyan_api/src/operation/end_call.dart' as _i6;
 import 'package:wenyan_api/src/operation/get_call.dart' as _i4;
-import 'package:wenyan_api/src/operation/list_call_messages.dart' as _i7;
+import 'package:wenyan_api/src/operation/list_call_messages.dart' as _i8;
 import 'package:wenyan_api/src/operation/list_calls.dart' as _i2;
-import 'package:wenyan_api/src/operation/new_call_ticket.dart' as _i6;
+import 'package:wenyan_api/src/operation/new_call_ticket.dart' as _i7;
 import 'package:wenyan_api/src/response_wrapper/create_call_response.dart'
-    as _i12;
-import 'package:wenyan_api/src/response_wrapper/end_call_response.dart' as _i15;
-import 'package:wenyan_api/src/response_wrapper/get_call_response.dart' as _i14;
-import 'package:wenyan_api/src/response_wrapper/list_call_messages_response.dart'
-    as _i17;
-import 'package:wenyan_api/src/response_wrapper/list_calls_response.dart'
-    as _i10;
-import 'package:wenyan_api/src/response_wrapper/new_call_ticket_response.dart'
+    as _i13;
+import 'package:wenyan_api/src/response_wrapper/delete_call_response.dart'
     as _i16;
+import 'package:wenyan_api/src/response_wrapper/end_call_response.dart' as _i17;
+import 'package:wenyan_api/src/response_wrapper/get_call_response.dart' as _i15;
+import 'package:wenyan_api/src/response_wrapper/list_call_messages_response.dart'
+    as _i19;
+import 'package:wenyan_api/src/response_wrapper/list_calls_response.dart'
+    as _i11;
+import 'package:wenyan_api/src/response_wrapper/new_call_ticket_response.dart'
+    as _i18;
 import 'package:wenyan_api/src/server/server.dart' as _i1;
 
 /// 发起通话与通话历史。通话中实时信令走独立的 WebSocket 通道。
@@ -31,9 +34,10 @@ class CallApi {
     : _listCalls = _i2.ListCalls(server.baseUrl, () => server.dio),
       _createCall = _i3.CreateCall(server.baseUrl, () => server.dio),
       _getCall = _i4.GetCall(server.baseUrl, () => server.dio),
-      _endCall = _i5.EndCall(server.baseUrl, () => server.dio),
-      _newCallTicket = _i6.NewCallTicket(server.baseUrl, () => server.dio),
-      _listCallMessages = _i7.ListCallMessages(
+      _deleteCall = _i5.DeleteCall(server.baseUrl, () => server.dio),
+      _endCall = _i6.EndCall(server.baseUrl, () => server.dio),
+      _newCallTicket = _i7.NewCallTicket(server.baseUrl, () => server.dio),
+      _listCallMessages = _i8.ListCallMessages(
         server.baseUrl,
         () => server.dio,
       );
@@ -44,11 +48,13 @@ class CallApi {
 
   final _i4.GetCall _getCall;
 
-  final _i5.EndCall _endCall;
+  final _i5.DeleteCall _deleteCall;
 
-  final _i6.NewCallTicket _newCallTicket;
+  final _i6.EndCall _endCall;
 
-  final _i7.ListCallMessages _listCallMessages;
+  final _i7.NewCallTicket _newCallTicket;
+
+  final _i8.ListCallMessages _listCallMessages;
 
   /// 通话历史
   /// 当前账号的通话记录，按创建时间倒序分页。`before` 为上一页响应里
@@ -71,13 +77,13 @@ class CallApi {
   ///   "error": "internal"
   /// }
   /// ```
-  _i8.Future<
-    _i9.TonikResult<_i10.ListCallsResponse, _i11.Response<_i8.Object?>>
+  _i9.Future<
+    _i10.TonikResult<_i11.ListCallsResponse, _i12.Response<_i9.Object?>>
   >
   listCalls({
-    _i8.DateTime? before,
-    _i8.int? limit,
-    _i9.TonikCancellation? cancellation,
+    _i9.DateTime? before,
+    _i9.int? limit,
+    _i10.TonikCancellation? cancellation,
   }) async =>
       this._listCalls(before: before, limit: limit, cancellation: cancellation);
 
@@ -153,12 +159,12 @@ class CallApi {
   ///   "error": "internal"
   /// }
   /// ```
-  _i8.Future<
-    _i9.TonikResult<_i12.CreateCallResponse, _i11.Response<_i8.Object?>>
+  _i9.Future<
+    _i10.TonikResult<_i13.CreateCallResponse, _i12.Response<_i9.Object?>>
   >
   createCall({
-    required _i13.CallCreateRequest body,
-    _i9.TonikCancellation? cancellation,
+    required _i14.CallCreateRequest body,
+    _i10.TonikCancellation? cancellation,
   }) async => this._createCall(body: body, cancellation: cancellation);
 
   /// 通话详情
@@ -189,11 +195,67 @@ class CallApi {
   ///   "error": "internal"
   /// }
   /// ```
-  _i8.Future<_i9.TonikResult<_i14.GetCallResponse, _i11.Response<_i8.Object?>>>
+  _i9.Future<_i10.TonikResult<_i15.GetCallResponse, _i12.Response<_i9.Object?>>>
   getCall({
-    required _i8.String id,
-    _i9.TonikCancellation? cancellation,
+    required _i9.String id,
+    _i10.TonikCancellation? cancellation,
   }) async => this._getCall(id: id, cancellation: cancellation);
+
+  /// 删除通话记录
+  /// 从当前账号的视野删除这通通话（PRD §5"历史记录 / 详情"的删除（服务端生效），
+  /// DATA-03）。删除后它不再出现在通话历史里，按 id 查询详情与对话内容一律 404，
+  /// 也不再发放重连凭证。
+  ///
+  /// 删除只是从该用户的视野隐藏：额度流水里关联这通通话的条目按对账要求保留
+  /// （AUTH-10 通话流水保留的同一精神），管理后台仍然可见；已在进行的结算不受影响，
+  /// 删除后照常完成并写入计费数字。
+  ///
+  /// 只有不占用通话的通话可以删除。仍在进行中的通话（尚未挂断，或创建后尚未走到
+  /// 终态）返回 409 `callActive`：先挂断（`POST /v1/calls/{id}/end`）、等它结束
+  /// 再删除。已挂断、结算尚在进行的通话可以删除。
+  ///
+  /// 已删除的通话、不属于本账号的通话与不存在的 id 同样返回 404；对同一通通话
+  /// 重复删除第二次起也是 404。
+  ///
+  ///
+  /// Response 401 (application/json):
+  /// **Example**:
+  /// ```json
+  /// {
+  ///   "error": "unauthorized"
+  /// }
+  /// ```
+  ///
+  /// Response 404 (application/json):
+  /// **Example**:
+  /// ```json
+  /// {
+  ///   "error": "notFound"
+  /// }
+  /// ```
+  ///
+  /// Response 409 (application/json):
+  /// **Example**:
+  /// ```json
+  /// {
+  ///   "error": "callActive"
+  /// }
+  /// ```
+  ///
+  /// Response 500 (application/json):
+  /// **Example**:
+  /// ```json
+  /// {
+  ///   "error": "internal"
+  /// }
+  /// ```
+  _i9.Future<
+    _i10.TonikResult<_i16.DeleteCallResponse, _i12.Response<_i9.Object?>>
+  >
+  deleteCall({
+    required _i9.String id,
+    _i10.TonikCancellation? cancellation,
+  }) async => this._deleteCall(id: id, cancellation: cancellation);
 
   /// 结束通话
   /// 主动挂断（END-01）。幂等：对同一通通话重复调用返回同一结果，不会二次结算；
@@ -224,10 +286,10 @@ class CallApi {
   ///   "error": "internal"
   /// }
   /// ```
-  _i8.Future<_i9.TonikResult<_i15.EndCallResponse, _i11.Response<_i8.Object?>>>
+  _i9.Future<_i10.TonikResult<_i17.EndCallResponse, _i12.Response<_i9.Object?>>>
   endCall({
-    required _i8.String id,
-    _i9.TonikCancellation? cancellation,
+    required _i9.String id,
+    _i10.TonikCancellation? cancellation,
   }) async => this._endCall(id: id, cancellation: cancellation);
 
   /// 申请新的通话凭证
@@ -266,12 +328,12 @@ class CallApi {
   ///   "error": "internal"
   /// }
   /// ```
-  _i8.Future<
-    _i9.TonikResult<_i16.NewCallTicketResponse, _i11.Response<_i8.Object?>>
+  _i9.Future<
+    _i10.TonikResult<_i18.NewCallTicketResponse, _i12.Response<_i9.Object?>>
   >
   newCallTicket({
-    required _i8.String id,
-    _i9.TonikCancellation? cancellation,
+    required _i9.String id,
+    _i10.TonikCancellation? cancellation,
   }) async => this._newCallTicket(id: id, cancellation: cancellation);
 
   /// 通话的对话内容
@@ -303,14 +365,14 @@ class CallApi {
   ///   "error": "internal"
   /// }
   /// ```
-  _i8.Future<
-    _i9.TonikResult<_i17.ListCallMessagesResponse, _i11.Response<_i8.Object?>>
+  _i9.Future<
+    _i10.TonikResult<_i19.ListCallMessagesResponse, _i12.Response<_i9.Object?>>
   >
   listCallMessages({
-    required _i8.String id,
-    _i8.int? after,
-    _i8.int? limit,
-    _i9.TonikCancellation? cancellation,
+    required _i9.String id,
+    _i9.int? after,
+    _i9.int? limit,
+    _i10.TonikCancellation? cancellation,
   }) async => this._listCallMessages(
     id: id,
     after: after,

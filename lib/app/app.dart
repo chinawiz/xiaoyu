@@ -13,6 +13,7 @@ import '../presentation/avatar_status_sync.dart';
 import '../ui/screens.dart';
 import '../ui/update_gate.dart';
 import '../ui/account_management.dart';
+import '../ui/usage.dart';
 import '../ui/core/design.dart';
 import '../ui/language.dart';
 import '../ui/sign_in.dart';
@@ -33,6 +34,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/account',
         pageBuilder: (_, s) => _page(s, const AccountManagementScreen()),
+      ),
+      GoRoute(
+        path: '/usage',
+        pageBuilder: (_, s) => _page(s, const UsageScreen()),
       ),
       GoRoute(
         path: '/settings',

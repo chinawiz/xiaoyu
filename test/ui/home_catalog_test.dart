@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaoyu/app/app.dart';
 import 'package:xiaoyu/data/local/hosted_character_cache.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/ui/core/design.dart';
 import 'package:xiaoyu/ui/account_editor.dart';
 import 'package:xiaoyu/ui/core/widgets.dart';
@@ -126,7 +127,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('一起分享生活的小事。'), findsOneWidget);
+      expect(find.text('温柔耐心的朋友。'), findsOneWidget);
       expect(find.text('Vidu 官方形象'), findsNothing);
       expect(find.text('查看更多'), findsNothing);
       expect(
@@ -145,10 +146,17 @@ void main() {
       await tester.pumpAndSettle();
       final path = fixture.container.read(routerProvider).state.uri.path;
       expect(path, startsWith('/edit/'));
-      final id = path.split('/').last;
+      // Opening a recommendation never publishes a role: the cache holds
+      // nothing with that official source until the form says so (CHAR-11).
       expect(
-        await tester.runAsync(() => fixture.app.local.character(id)),
-        isNull,
+        await tester.runAsync(() => fixture.app.hostedCharacters.watch().first),
+        everyElement(
+          isA<HostedCharacter>().having(
+            (c) => c.officialCharacterId,
+            'officialCharacterId',
+            isNot('offline-role-1'),
+          ),
+        ),
       );
       expect(
         tester
@@ -161,13 +169,6 @@ void main() {
             .controller!
             .text,
         '离线角色 A',
-      );
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('persona-input')))
-            .controller!
-            .text,
-        contains('耐心倾听'),
       );
       final editorScroll = tester.state<ScrollableState>(
         find
@@ -182,7 +183,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('advanced-settings')));
       await tester.pumpAndSettle();
-      expect(find.text('一起分享生活的小事。'), findsOneWidget);
+      expect(find.text('温柔耐心的朋友。'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

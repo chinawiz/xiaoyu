@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xiaoyu/app/runtime.dart';
 import 'package:xiaoyu/data/local/call_store.dart';
 import 'package:xiaoyu/data/local/database.dart';
-import 'package:xiaoyu/data/services/vidu_api.dart';
 import 'package:xiaoyu/data/local/repositories.dart';
 import 'package:xiaoyu/domain/vidu_platform.dart';
 
@@ -25,7 +24,6 @@ void main() {
       });
       final app = fixture.app;
       expect(app.platform, platform);
-      expect(app.api.platform, platform);
       expect(app.calls.platform, platform);
     });
   }
@@ -49,14 +47,13 @@ void main() {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await app.calls.dispose();
-      app.api.dispose();
       await db.close();
       dir.deleteSync(recursive: true);
     });
 
-    // The service holds the key now (PRD D-12); nothing here may send one.
-    expect(app.credentials.current, isNull);
-    expect(app.credentials.currentId, isNull);
+    // The key stays where the older version put it: the restore reads the
+    // hosted login only, and nothing here asks for the platform key.
+    expect(secure.reads, everyElement('hosted.session'));
   });
 
   testWidgets('nor uses one to ask about a call an older version left open', (
@@ -78,18 +75,10 @@ void main() {
     });
 
     final calls = SpyCalls();
-    final app = AppRuntime(
-      local,
-      CredentialRepository(local, secure: secure),
-      ViduApi(client: offlineDio((_) => throw StateError('Unexpected HTTP'))),
-      'offline-profile',
-      callsOverride: calls,
-      sessionStorage: secure,
-    );
+    final app = AppRuntime(local, callsOverride: calls, sessionStorage: secure);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await app.calls.dispose();
-      app.api.dispose();
       await db.close();
       dir.deleteSync(recursive: true);
     });

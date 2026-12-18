@@ -116,6 +116,8 @@ class CharacterApi {
   ///
   /// 名称去掉首尾空白后 1～30 字符；提示词 1～50000 字符，不截断，原文保存；
   /// 开场提示最长 200 字符；超限返回 400。
+  /// 名称、简介与人设（`prompt`）在保存时过敏感词表（词表由运营方维护，后台可配置），
+  /// 命中返回 400 `sensitiveWord`，本次保存不生效（PLAN §3.5）。
   /// 每个账号同时最多 `GET /v1/config` 下发的 `max_characters` 个角色，超出返回 400
   /// `tooManyCharacters`。`avatar_id` 必须是本账号的形象资产，否则 400。
   ///
@@ -132,6 +134,13 @@ class CharacterApi {
   /// ```json
   /// {
   ///   "error": "tooManyCharacters"
+  /// }
+  /// ```
+  ///
+  /// **Example** "sensitiveWord":
+  /// ```json
+  /// {
+  ///   "error": "sensitiveWord"
   /// }
   /// ```
   ///
@@ -247,22 +256,23 @@ class CharacterApi {
   /// 编辑角色
   /// 稀疏更新：正文字段缺哪个就保留哪个，`voice` 整组一起换。校验规则与新建相同
   /// （名称 1～30、提示词 1～50000、开场提示 ≤200、`avatar_id` 必须属于本账号）。
+  /// 名称、简介与人设同样过敏感词表，命中返回 400 `sensitiveWord`，本次编辑不生效。
   /// 保存后下一场通话生效（PRD §13.3）。每次成功的编辑把 `revision` 加一，
   /// 客户端缓存据此判断先后。空请求体也算一次保存。
   ///
   ///
   /// Response 400 (application/json):
-  /// **Example** "emailInvalid":
-  /// ```json
-  /// {
-  ///   "error": "emailInvalid"
-  /// }
-  /// ```
-  ///
   /// **Example** "invalidRequest":
   /// ```json
   /// {
   ///   "error": "invalidRequest"
+  /// }
+  /// ```
+  ///
+  /// **Example** "sensitiveWord":
+  /// ```json
+  /// {
+  ///   "error": "sensitiveWord"
   /// }
   /// ```
   ///

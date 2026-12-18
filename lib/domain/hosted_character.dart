@@ -129,8 +129,10 @@ class HostedCharacter {
           (avatarId.isNotEmpty && assetStatus == AssetStatuses.success));
 
   /// The same character as the call path reads it: the fields under the
-  /// coordinator's names, ready for creation and for history portraits.
-  Character toCharacter({String ownerId = ''}) => Character(
+  /// coordinator's names, ready for creation and for history portraits. The
+  /// owning account travels with the call attempt itself, not on the
+  /// character.
+  Character toCharacter() => Character(
     id: id,
     name: name,
     persona: prompt,
@@ -141,7 +143,6 @@ class HostedCharacter {
     voice: voice.id,
     voiceProvider: voice.provider,
     greeting: openingPrompt,
-    credentialId: ownerId,
   );
 
   HostedCharacter copyWith({

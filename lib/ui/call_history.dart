@@ -832,14 +832,22 @@ class HistoryScreen extends ConsumerWidget {
                     ),
                   section(context, s.chat),
                   ref
-                      .watch(messagesProvider(record.id))
+                      .watch(transcriptProvider(record.id))
                       .when(
                         loading: () => const AppLoading(),
-                        error: (_, _) => Text(s.error('storage')),
-                        data: (messages) => Column(
+                        error: (error, _) => Center(
+                          child: Text(
+                            s.error(
+                              error is AppFailure && error.code != 'network'
+                                  ? error.code
+                                  : 'network',
+                            ),
+                          ),
+                        ),
+                        data: (view) => Column(
                           children: [
-                            if (messages.isEmpty) Text(s.emptyTranscript),
-                            for (final m in messages)
+                            if (view.lines.isEmpty) Text(s.emptyTranscript),
+                            for (final m in view.lines)
                               ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 leading: Icon(

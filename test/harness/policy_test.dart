@@ -100,7 +100,8 @@ void main() {
     'lib/domain/native.dart': "import 'dart:ui';",
     'lib/data/presentation.dart': "import '../presentation/controllers.dart';",
     'lib/domain/illegal.dart': "import 'package:dio/dio.dart';",
-    'lib/application/illegal.dart': "import '../data/services/vidu_api.dart';",
+    'lib/application/illegal.dart':
+        "import '../data/services/hosted_api.dart';",
     'lib/data/illegal.dart': "import '../ui/screens.dart';",
     'lib/ui/illegal.dart': "import '../data/local/database.dart'; void action(dynamic db) {db.select(1);}",
     'test/illegal_test.dart':

@@ -1,15 +1,12 @@
-/// Vidu runs separate China and global environments. A key, its characters and
-/// the realtime voice catalog belong to exactly one of them.
+/// The platform runs separate China and global environments. The hosted
+/// service talks to the platform on the app's behalf, so no host is named
+/// here; what remains is the one distinction the client still owns — which
+/// realtime voice catalogs are valid where.
 enum ViduPlatform {
-  cn('api.vidu.cn', 'service.vidu.cn', doubaoTextChat: false),
-  intl('api.vidu.com', 'service.vidu.com', doubaoTextChat: true);
+  cn(doubaoTextChat: false),
+  intl(doubaoTextChat: true);
 
-  const ViduPlatform(
-    this.apiHost,
-    this.catalogHost, {
-    required this.doubaoTextChat,
-  });
-  final String apiHost, catalogHost;
+  const ViduPlatform({required this.doubaoTextChat});
 
   /// Official capability table: Doubao text dialogue is unsupported in China
   /// and supported in the global environment.
@@ -23,7 +20,7 @@ enum ViduPlatform {
 }
 
 /// Chosen per build with `--dart-define=VIDU_PLATFORM=intl`; China by default.
-/// Unknown values fail at startup instead of silently using the other host.
+/// Unknown values fail at startup instead of silently using the other catalog.
 final ViduPlatform buildPlatform = ViduPlatform.named(
   const String.fromEnvironment('VIDU_PLATFORM', defaultValue: 'cn'),
 );

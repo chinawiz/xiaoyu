@@ -984,6 +984,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check again'**
   String get updateRecheck;
+
+  /// No description provided for @noOfficialCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'No recommended characters yet'**
+  String get noOfficialCharacters;
+
+  /// No description provided for @usageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota & usage'**
+  String get usageTitle;
+
+  /// No description provided for @usageEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage details'**
+  String get usageEntries;
+
+  /// No description provided for @quotaKind.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, grant{Granted} freeze{Held for a call} settle{Call settled} refund{Hold released} adjust{Adjusted} other{}}'**
+  String quotaKind(String kind);
+
+  /// No description provided for @quotaDeltaGain.
+  ///
+  /// In en, this message translates to:
+  /// **'+{minutes} min'**
+  String quotaDeltaGain(String minutes);
+
+  /// No description provided for @quotaDeltaSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'−{minutes} min'**
+  String quotaDeltaSpend(String minutes);
+
+  /// No description provided for @quotaBalanceAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min left after this'**
+  String quotaBalanceAfter(String minutes);
+
+  /// No description provided for @noQuotaEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'No quota movements yet'**
+  String get noQuotaEntries;
+
+  /// No description provided for @quotaLoadOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Load older entries'**
+  String get quotaLoadOlder;
+
+  /// No description provided for @nickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname'**
+  String get nickname;
+
+  /// No description provided for @editNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit nickname'**
+  String get editNickname;
+
+  /// No description provided for @nicknameSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname updated'**
+  String get nicknameSaved;
+
+  /// No description provided for @nicknameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 40 characters. Leaving it empty clears the nickname.'**
+  String get nicknameHint;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Characters, pictures and conversation content are deleted at once, and every device\'s login ends immediately. Call records stay behind with the account details removed — they can no longer be linked to you. Signing up again with the same email starts a brand-new account.'**
+  String get deleteAccountHint;
+
+  /// No description provided for @purchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Top up'**
+  String get purchase;
 }
 
 class _AppLocalizationsDelegate

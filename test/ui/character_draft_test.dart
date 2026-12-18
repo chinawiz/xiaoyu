@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:xiaoyu/app/app.dart';
+import 'package:xiaoyu/domain/hosted_character.dart';
 import 'package:xiaoyu/app/runtime.dart';
 import 'package:xiaoyu/presentation/controllers.dart';
 
@@ -42,7 +43,12 @@ void main() {
         runtimeProvider.overrideWithValue(fixture.app),
         screenAwakeProvider.overrideWithValue((_) async {}),
         controllerProvider.overrideWithValue(controller),
-        officialCatalogProvider.overrideWith((ref) async => []),
+        officialCatalogProvider.overrideWith(
+          (ref) async => const OfficialCharacterCatalog(
+            version: 'fake-official-1',
+            items: [],
+          ),
+        ),
       ],
     );
     addTearDown(container.dispose);

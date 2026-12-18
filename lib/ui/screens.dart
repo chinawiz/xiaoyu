@@ -7,8 +7,6 @@ import 'package:go_router/go_router.dart';
 
 import '../app/locale_controller.dart';
 import '../domain/hosted_character.dart';
-import '../domain/models.dart';
-import '../domain/official_character.dart';
 import '../presentation/account_providers.dart';
 import '../presentation/controllers.dart';
 import '../presentation/quota.dart';
@@ -282,10 +280,13 @@ class HomePanel extends ConsumerWidget {
             .when(
               loading: () => const Center(child: AppLoading()),
               error: (_, _) => Text(s.error('network')),
-              data: (roles) => roles.isEmpty
+              // An empty catalog is the service's own answer: the pre-built
+              // recommendations have not been set up there yet, and the page
+              // says so rather than inventing entries.
+              data: (catalog) => catalog.items.isEmpty
                   ? AppSurface(
                       child: Text(
-                        s.noAvatars,
+                        s.noOfficialCharacters,
                         style: const TextStyle(color: XiaoyuDesign.muted),
                       ),
                     )
@@ -300,13 +301,13 @@ class HomePanel extends ConsumerWidget {
                           spacing: 14,
                           runSpacing: 14,
                           children: [
-                            for (final role in roles)
+                            for (final entry in catalog.items)
                               SizedBox(
                                 width:
                                     (constraints.maxWidth -
                                         14 * (columns - 1)) /
                                     columns,
-                                child: _OfficialRoleCard(role),
+                                child: _OfficialRoleCard(entry),
                               ),
                           ],
                         );
@@ -334,20 +335,19 @@ class _SectionHeading extends StatelessWidget {
 }
 
 class _OfficialRoleCard extends ConsumerWidget {
-  const _OfficialRoleCard(this.role);
-  final Json role;
+  const _OfficialRoleCard(this.entry);
+  final OfficialCharacterEntry entry;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final template = OfficialCharacter(role);
     return PortraitTile(
-      key: Key('official-${template.id}'),
-      image: template.imageUrl.isEmpty ? null : NetworkImage(template.imageUrl),
-      name: template.name,
-      description: template.description,
+      key: Key('official-${entry.id}'),
+      image: entry.imageUrl.isEmpty ? null : NetworkImage(entry.imageUrl),
+      name: entry.name,
+      description: entry.description,
       onTap: () => guarded(context, () async {
         final character = await ref
             .read(controllerProvider)
-            .createOfficialCharacter(role);
+            .createOfficialCharacter(entry);
         if (context.mounted) unawaited(context.push('/edit/${character.id}'));
       }),
     );

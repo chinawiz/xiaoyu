@@ -1,5 +1,8 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/hosted_account.dart';
 import '../domain/models.dart';
@@ -8,7 +11,9 @@ import '../presentation/quota.dart';
 import 'core/design.dart';
 import 'core/widgets.dart';
 
-/// The signed-in account: who it is, how much calling time it has, and the way out.
+/// The signed-in account: who it is, how much calling time it has, the words
+/// it goes by, and the two ways out — signing out on this device, and
+/// deleting the account and its data for good.
 class AccountManagementScreen extends ConsumerStatefulWidget {
   const AccountManagementScreen({super.key});
 
@@ -43,6 +48,42 @@ class _AccountManagementState extends ConsumerState<AccountManagementScreen> {
     await ref.read(accountSessionProvider).signOut();
   });
 
+  /// Deletes the account on the service (AUTH-10): the scope is named before
+  /// the person confirms — characters, pictures and conversation content go
+  /// at once, the call ledger stays only redacted. After the service has
+  /// deleted, this device's mirrors are wiped and the login ends, and the
+  /// router takes the app back to the sign-in page.
+  Future<void> _deleteAccount() => guarded(context, () async {
+    final s = context.s;
+    if (!await confirm(
+      context,
+      s.deleteAccount,
+      s.deleteAccountHint,
+      destructive: true,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    // Taken before the deletion: ending the login moves the router, and a
+    // page left behind must not reach for its ref again.
+    final erase = ref.read(accountDeletionProvider);
+    await erase();
+  });
+
+  /// Opens the nickname sheet and saves what it returns, so the form's life
+  /// stays inside the sheet and this page only sees the result.
+  Future<void> _editNickname() => guarded(context, () async {
+    final account = ref.read(accountStateProvider).account;
+    if (!mounted) return;
+    final nickname = await sheet<String>(
+      context,
+      _NicknameSheet(current: account?.nickname ?? ''),
+    );
+    if (nickname == null || !mounted) return;
+    await ref.read(accountSessionProvider).updateNickname(nickname);
+    if (mounted) notice(context, context.s.nicknameSaved);
+  });
+
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(accountStateProvider).account;
@@ -67,7 +108,21 @@ class _AccountManagementState extends ConsumerState<AccountManagementScreen> {
               style: const TextStyle(color: XiaoyuDesign.muted),
             ),
           ],
-          gap(28),
+          gap(16),
+          AppSurface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              key: const Key('account-nickname'),
+              leading: const Icon(Icons.badge_outlined, size: 22),
+              title: Text(context.s.nickname),
+              subtitle: account?.nickname == null
+                  ? null
+                  : Text(account!.nickname!),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _editNickname,
+            ),
+          ),
+          gap(12),
           AppSurface(padding: EdgeInsets.zero, child: const _QuotaRow()),
           // A new account has none, and nobody can buy any in this version.
           gap(12),
@@ -86,13 +141,21 @@ class _AccountManagementState extends ConsumerState<AccountManagementScreen> {
             onPressed: _signOut,
             child: Text(context.s.signOut),
           ),
+          gap(12),
+          AppButton(
+            key: const Key('account-delete'),
+            destructive: true,
+            onPressed: _deleteAccount,
+            child: Text(context.s.deleteAccount),
+          ),
         ],
       ),
     );
   }
 }
 
-/// How much calling time the account has. Only this row changes while it is asked.
+/// How much calling time the account has, and the way in to the movements
+/// behind it. Only this row changes while it is asked.
 class _QuotaRow extends ConsumerWidget {
   const _QuotaRow();
 
@@ -111,6 +174,7 @@ class _QuotaRow extends ConsumerWidget {
     // With large text the number goes under the name instead of squeezing it.
     final under = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return ListTile(
+      key: const Key('account-quota'),
       leading: const Icon(Icons.schedule, size: 22),
       title: Text(s.quotaTitle),
       // Nothing stands in for a number the service did not give.
@@ -122,9 +186,70 @@ class _QuotaRow extends ConsumerWidget {
         _ when under => value,
         _ => null,
       },
-      trailing: quota is AsyncError || under
-          ? null
-          : value ?? const SizedBox(width: 20, height: 20, child: AppLoading()),
+      trailing: quota is AsyncError
+          ? const Icon(Icons.chevron_right)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ?value,
+                if (quota is! AsyncData)
+                  const SizedBox(width: 20, height: 20, child: AppLoading()),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+      onTap: () => unawaited(context.push('/usage')),
+    );
+  }
+}
+
+/// The nickname form. Saves nothing itself: it answers the text it was given,
+/// and the page sends it to the service.
+class _NicknameSheet extends StatefulWidget {
+  const _NicknameSheet({required this.current});
+  final String current;
+
+  @override
+  State<_NicknameSheet> createState() => _NicknameSheetState();
+}
+
+class _NicknameSheetState extends State<_NicknameSheet> {
+  late final controller = TextEditingController(text: widget.current);
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          s.editNickname,
+          style: Theme.of(context).textTheme.titleLarge,
+          textAlign: TextAlign.center,
+        ),
+        gap(16),
+        TextField(
+          key: const Key('nickname-input'),
+          controller: controller,
+          autofocus: true,
+          maxLength: 200,
+          decoration: InputDecoration(
+            labelText: s.nickname,
+            helperText: s.nicknameHint,
+          ),
+        ),
+        gap(16),
+        AppButton(
+          key: const Key('nickname-save'),
+          onPressed: () => Navigator.of(context).pop(controller.text),
+          child: Text(s.save),
+        ),
+      ],
     );
   }
 }

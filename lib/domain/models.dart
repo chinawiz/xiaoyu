@@ -16,20 +16,16 @@ class AppFailure implements Exception {
   String toString() => 'AppFailure($code)';
 }
 
-class Credential {
-  const Credential(this.id, this.key);
-  final String id;
-  final String key;
-  @override
-  String toString() => 'Credential($id, [redacted])';
-}
-
+/// A character as the call path reads it: the fields the coordinator and the
+/// history snapshots carry. The hosted service is the authority for the rows
+/// ([HostedCharacter] is what it sends); this shape travels through the call
+/// flow and the local call rows' snapshots, so a pre-hosted snapshot with keys
+/// this version no longer writes still reads.
 class Character {
   const Character({
     required this.id,
     required this.name,
     required this.persona,
-    this.credentialId = '',
     this.summary = '',
     this.imagePath = '',
     this.avatarId = '',
@@ -41,7 +37,7 @@ class Character {
     this.sourceImageUrl = '',
     this.officialRoleId = '',
   });
-  final String id, name, persona, credentialId, summary, imagePath;
+  final String id, name, persona, summary, imagePath;
   final String avatarId, assetStatus, voice, greeting;
   final VoiceProvider voiceProvider;
   final bool memory;
@@ -56,7 +52,6 @@ class Character {
     String? id,
     String? name,
     String? persona,
-    String? credentialId,
     String? summary,
     String? imagePath,
     String? avatarId,
@@ -71,7 +66,6 @@ class Character {
     id: id ?? this.id,
     name: name ?? this.name,
     persona: persona ?? this.persona,
-    credentialId: credentialId ?? this.credentialId,
     summary: summary ?? this.summary,
     imagePath: imagePath ?? this.imagePath,
     avatarId: avatarId ?? this.avatarId,
@@ -88,7 +82,6 @@ class Character {
     'id': id,
     'name': name,
     'persona': persona,
-    'credentialId': credentialId,
     'summary': summary,
     'imagePath': imagePath,
     'avatarId': avatarId,
@@ -100,11 +93,13 @@ class Character {
     'sourceImageUrl': sourceImageUrl,
     'officialRoleId': officialRoleId,
   };
+
+  /// A snapshot as a call row keeps it. Keys this version no longer writes (a
+  /// pre-hosted row's `credentialId`, say) are ignored, never guessed at.
   factory Character.fromJson(Json j) => Character(
     id: j['id'] as String,
     name: j['name'] as String,
     persona: j['persona'] as String,
-    credentialId: j['credentialId'] as String? ?? '',
     summary: j['summary'] as String? ?? '',
     imagePath: j['imagePath'] as String? ?? '',
     avatarId: j['avatarId'] as String? ?? '',

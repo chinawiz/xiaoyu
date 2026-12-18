@@ -17,6 +17,62 @@ class Quota {
   final int availableSeconds, frozenSeconds;
 }
 
+/// The words the service uses for one quota movement (GET /v1/quota/entries:
+/// 发放、通话冻结、按计费结算、退回冻结、人工调整). A word outside them is an
+/// answer this build cannot read.
+class QuotaEntryKinds {
+  const QuotaEntryKinds._();
+  static const grant = 'grant';
+  static const freeze = 'freeze';
+  static const settle = 'settle';
+  static const refund = 'refund';
+  static const adjust = 'adjust';
+
+  static const Set<String> serverWords = {
+    grant,
+    freeze,
+    settle,
+    refund,
+    adjust,
+  };
+}
+
+/// One quota movement as the service keeps it (GET /v1/quota/entries). A grant
+/// or refund raises [deltaSeconds], a freeze or settlement lowers it; the
+/// balance after the movement is the service's own bookkeeping word.
+class QuotaEntry {
+  const QuotaEntry({
+    required this.id,
+    required this.deltaSeconds,
+    required this.balanceAfterSeconds,
+    required this.kind,
+    required this.createdAt,
+    this.callId,
+    this.reason = '',
+  });
+  final int id;
+
+  /// Positive for grants and refunds, negative for freezes and settlements.
+  final int deltaSeconds;
+  final int balanceAfterSeconds;
+  final String kind;
+
+  /// The call the movement belongs to; `null` when it is not about a call.
+  final String? callId;
+
+  /// The operator-facing note, when one was given. Empty otherwise.
+  final String reason;
+  final DateTime createdAt;
+}
+
+/// One page of quota entries, newest first. A `null` cursor means there is
+/// nothing older to ask for.
+class QuotaEntryPage {
+  const QuotaEntryPage({required this.entries, required this.nextCursor});
+  final List<QuotaEntry> entries;
+  final String? nextCursor;
+}
+
 /// The rules and switches the app follows, as the service delivers them.
 class AppConfig {
   const AppConfig({
@@ -64,6 +120,23 @@ abstract class HostedApi {
   Future<AppConfig> config(String accessToken);
 
   Future<Quota> quota(String accessToken);
+
+  /// Saves the profile (PATCH /v1/me, nickname only) and answers the account
+  /// as the service now keeps it. `null` or an empty nickname clears it.
+  Future<Account> updateAccount(String accessToken, {String? nickname});
+
+  /// Deletes the account and its data for good (DELETE /v1/me): characters,
+  /// images and conversation content go at once, the call ledger stays with
+  /// its identifying fields redacted. The login this token carries ends too.
+  Future<void> deleteAccount(String accessToken);
+
+  /// One page of quota movements, newest first (GET /v1/quota/entries).
+  /// [before] is the previous page's cursor.
+  Future<QuotaEntryPage> quotaEntries(
+    String accessToken, {
+    String? before,
+    int limit = 20,
+  });
 
   // The characters-and-assets half of the service, as the reviewed contract
   // (contracts/openapi.yaml, 角色 group) spells it. The built-in client talks
@@ -135,6 +208,11 @@ abstract class HostedApi {
 
   /// Hangs the call up (POST /v1/calls/{id}/end, END-01). Idempotent.
   Future<CallStatus> endCall(String accessToken, String callId);
+
+  /// Erases one call from the account's history (DELETE /v1/calls/{id}): the
+  /// service hides it on every device, the settlement ledger stays redacted.
+  /// A call still going refuses with `callActive`.
+  Future<void> deleteCall(String accessToken, String callId);
 
   /// Mints a fresh one-time control-channel ticket (CALL-19). Refuses with
   /// `callEnded` when the call has no channel to come back to.

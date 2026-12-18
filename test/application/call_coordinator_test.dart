@@ -10,7 +10,6 @@ import 'package:xiaoyu/domain/voice_catalog.dart';
 
 const character = Character(
   id: 'character-one',
-  credentialId: 'account-one',
   name: 'Test',
   persona: 'Test persona',
   avatarId: 'asset-one',
@@ -103,6 +102,15 @@ class FakeGateway implements CallGateway {
     return finishAnswer;
   }
 
+  final deleteCalls = <String>[];
+  Object? deleteFailure;
+
+  @override
+  Future<void> delete(String callId) async {
+    deleteCalls.add(callId);
+    if (deleteFailure case final failure?) throw failure;
+  }
+
   @override
   Future<CallTicket> renewTicket(String callId) async {
     ticketCalls.add(callId);
@@ -130,6 +138,13 @@ class FakeGateway implements CallGateway {
   @override
   Future<CallHistoryPage> history({DateTime? before, int? limit}) async =>
       const CallHistoryPage(calls: [], nextCursor: null);
+
+  @override
+  Future<List<CallTranscript>> messages(
+    String callId, {
+    int? after,
+    int? limit,
+  }) async => const [];
 }
 
 class FakeStore implements CallPersistence {
@@ -1054,6 +1069,8 @@ class _GatedGateway implements CallGateway {
   @override
   Future<CallStatus> finish(String callId) => fallback.finish(callId);
   @override
+  Future<void> delete(String callId) => fallback.delete(callId);
+  @override
   Future<CallTicket> renewTicket(String callId) => fallback.renewTicket(callId);
   @override
   Future<Signaling> control(String callId, String ticket) =>
@@ -1061,4 +1078,10 @@ class _GatedGateway implements CallGateway {
   @override
   Future<CallHistoryPage> history({DateTime? before, int? limit}) =>
       fallback.history(before: before, limit: limit);
+  @override
+  Future<List<CallTranscript>> messages(
+    String callId, {
+    int? after,
+    int? limit,
+  }) => fallback.messages(callId, after: after, limit: limit);
 }

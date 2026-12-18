@@ -352,6 +352,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'unsupportedMediaType': '服务没有接受这次请求的格式，请更新应用后重试。',
       'refreshRejected': '登录已过期，请重新登录。',
       'tooManyCharacters': '角色数量已达上限。可以删除不再需要的角色后再创建。',
+      'sensitiveWord': '名称、简介或人设里有不允许的词，请修改后重试。',
       'imageTooLarge': '照片太大，服务没有接受。请换一张小一点的照片再试。',
       'platformUnavailable': '形象服务暂时不可用，请稍后重试。',
       'callActive': '有尚未结束的通话，请先在历史记录中核对。',
@@ -824,4 +825,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateRecheck => '重新检查';
+
+  @override
+  String get noOfficialCharacters => '暂无官方推荐形象';
+
+  @override
+  String get usageTitle => '额度与用量';
+
+  @override
+  String get usageEntries => '用量明细';
+
+  @override
+  String quotaKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'grant': '发放',
+      'freeze': '通话冻结',
+      'settle': '通话结算',
+      'refund': '退回冻结',
+      'adjust': '人工调整',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String quotaDeltaGain(String minutes) {
+    return '+$minutes 分钟';
+  }
+
+  @override
+  String quotaDeltaSpend(String minutes) {
+    return '−$minutes 分钟';
+  }
+
+  @override
+  String quotaBalanceAfter(String minutes) {
+    return '变动后余 $minutes 分钟';
+  }
+
+  @override
+  String get noQuotaEntries => '还没有额度变动';
+
+  @override
+  String get quotaLoadOlder => '加载更早的明细';
+
+  @override
+  String get nickname => '昵称';
+
+  @override
+  String get editNickname => '修改昵称';
+
+  @override
+  String get nicknameSaved => '昵称已更新';
+
+  @override
+  String get nicknameHint => '最多 40 个字；留空则清除昵称。';
+
+  @override
+  String get deleteAccount => '注销账号';
+
+  @override
+  String get deleteAccountHint =>
+      '注销不可恢复：角色、图片、对话内容立即删除，所有设备的登录立即失效；通话流水脱敏后保留，之后无法关联到你。同一邮箱重新注册将得到全新账号。';
+
+  @override
+  String get purchase => '充值购买';
 }

@@ -42,7 +42,6 @@ void main() {
       id: 'old-role',
       name: '旧角色',
       persona: '温柔的朋友',
-      credentialId: 'old-credential',
       avatarId: 'old-asset',
       assetStatus: 'success',
       voice: 'Cherry',
@@ -56,9 +55,11 @@ void main() {
       'VALUES (?, ?, ?, ?, ?)',
       [
         legacy.id,
-        legacy.credentialId,
+        // The credential id a pre-hosted version wrote into its rows; the
+        // column survives, nothing reads it any more.
+        'old-credential',
         legacy.name,
-        jsonEncode(legacy.toJson()),
+        jsonEncode({...legacy.toJson(), 'credentialId': 'old-credential'}),
         DateTime.utc(2026, 1, 1).millisecondsSinceEpoch ~/ 1000,
       ],
     );
@@ -70,13 +71,20 @@ void main() {
     expect(v1.select('PRAGMA user_version').first['user_version'], 1);
     v1.close();
 
-    // The upgraded store keeps the old rows and gains the hosted cache.
+    // The upgraded store keeps the old rows and gains the hosted cache. The
+    // legacy table itself stays readable (kept, never migrated away), read
+    // here straight from the row: no code path serves it any more.
     final db = await open();
     expect(db.schemaVersion, 3);
-    final local = LocalRepository(db, dir);
-    final kept = (await local.character(legacy.id))!;
-    expect(kept.toJson(), legacy.toJson());
-    expect(await local.setting('profileId'), 'old-profile');
+    final keptRow = await (db.select(
+      db.characters,
+    )..where((t) => t.id.equals(legacy.id))).getSingle();
+    expect(
+      domain.Character.fromJson(domain.jsonObject(jsonDecode(keptRow.config)))
+          .toJson(),
+      legacy.toJson(),
+    );
+    expect(await LocalRepository(db, dir).setting('profileId'), 'old-profile');
     expect(
       await db
           .customSelect('PRAGMA user_version')
@@ -93,7 +101,9 @@ void main() {
     // Reopening stays settled: the migration does not run twice or complain.
     final again = await open();
     expect(
-      (await LocalRepository(again, dir).character(legacy.id))!.name,
+      (await (again.select(
+        again.characters,
+      )..where((t) => t.id.equals(legacy.id))).getSingle()).name,
       legacy.name,
     );
     await again.close();

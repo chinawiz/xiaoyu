@@ -745,3 +745,18 @@ Character 在既有 config JSON 增加 voiceProvider，旧记录默认为 qwen_o
 - **历史页数据源切 `GET /v1/calls` 分页**：`CallHistoryRepository.page`（before 游标翻页）为页面真相，落库镜像写穿到本地缓存（协调器已开的行按 server_call_id 原位更新，避免同通话两行）；角色头像/名称由本机 `HostedCharacters` 缓存 join，未缓存的角色显示存根（id 唯真，不编造）。**合并取舍（从简）**：仅 `network`/`serviceNotConfigured` 失败回退本地缓存窗口（无游标），其余具名失败原样抛出；本版本删除仍是本地行为（服务端无删除端点），他端删除的记录翻页时会回来。历史列表离线不可翻页属已知限制。转写详情仍读本机 messages 表（GET /calls/{id}/messages 接线未做，列未尽事项）。
 - **发起通话入口换登录门**：`ScreenController.start(HostedCharacter)` 要求 signedIn（账号即计费主体），设备侧仍做字段/音色兼容/就绪校验（省掉注定失败的付费 POST），服务端重验一切并具名拒绝。移除 `hasCredential`（Vidu 自持键时代已终结）；`buildSession` 随会话体移交服务端（lib.rs `live_session`）而删除，相关测试改为校验字符段（asset 提交产物、音色环境兼容、长度上限不截断），无一删除行为断言。
 - **结办记录（2026-12-18，用户授权）**：harness 对触 `lib/ui/` 的任务把 `visualReview`/`glassRefraction`/`realVideoComposition` 硬编码为 `unverified`（CLI 不接受自填 passed，视觉审查须宿主确认），`ready` 结构性永假。经用户明示授权手写 `completedAt`（与 M2 两次、UI 切换一次同一先例），三个视觉状态照实保留 `unverified` 不填 passed；`device.ios` 首次以真实通过入证据（iPhone 18 Pro 模拟器）。同树证据：analyze 0、1031 测试、双端构建、Android 真机 + iOS 模拟器冒烟 passed。真实 RTC 媒体与计费未验收，属 M7 待运营者授权。提交：xiaoyu `8400ab5`、wenyan-server `bca0245`（均未推送）。
+
+## 2026-12-18：后续批次（转写服务端化、官方目录切托管、账号/用量、V1 退役、历史删除接线）
+
+范围：服务端 DELETE /v1/calls/{id} + 敏感词表 + 主密钥轮换（另仓提交）；客户端转写详情切 GET /v1/calls/{id}/messages、首页官方目录切 GET /v1/official-characters、AUTH-10 注销流与昵称编辑、额度与用量页、V1 栈退役、历史删除切服务端生效。依据：PRD §4/§5/§13（132 行"删除（服务端生效）"、SYNC-06、AUTH-10）、PLAN §3.5（敏感词）、DESIGN §6.2/§11.6（轮换）。
+
+- **历史删除改服务端生效**：`CallHistoryRepository.delete` 先 `gateway.delete`（DELETE /v1/calls/{id}，活跃通话 409 `callActive` 原样抛出、本地不动），后删本机镜像行与转写行（按 serverCallId/本机 id 双匹配）；`ending`（结算中）的通话可删，结算不受影响。删除是单条行为非清空。详情页确认后调用并刷新历史页。
+- **转写详情服务端优先**：`TranscriptController` 分页拉 GET /v1/calls/{id}/messages（seq 游标），写穿进本机表；仅 `network`/`serviceNotConfigured` 回退本机（含服务端历史页镜像），具名失败原样抛。跨设备同一份转写。
+- **官方目录切托管（SYNC-06）**：首页推荐走 `officialCharacters()`，Vidu 官网抓取器 `official_catalog.dart` 删除；目录为空是正常态（平台未预建），UI 照实呈现；选用走既有 `official_character_id` 创建流。
+- **账号/用量（AUTH-10、PRD §4/§5）**：注销确认先列范围（角色/图片/对话内容立即删除、流水脱敏保留、同邮箱重注册为全新账号），服务端删除后清本机缓存回登录态；昵称编辑走 PATCH /v1/me（null/'' 均清空）；额度与用量页余额（分钟、真实数字不作假）+ 台账分页（id 游标 loadOlder），购买入口仅服务端开关开启时出现。
+- **V1 栈退役**：`vidu_api.dart`、`vidu_signaling.dart`、`official_catalog.dart` 删除，AppRuntime 去 ViduApi 参数，credentialId 残留清理；54 个随 V1 行为消失的旧测试一并退役（无一行为断言被删除——行为已不存在）。Drift 旧表未动（避免不必要的 schema 迁移，代码路径已无读者）。
+- **官方条目假件补 description**：冒烟测试的官方目录 override 原只带 id+name，编辑器预填人设为空（'Offline companion prompt 0' 断言失败）——假件数据补齐 description，产品代码无改。
+- **测试基建**：`FakeGateway.delete`（协调器/历史 fakes）、`FakeHostedApi.deleteCall`；新增测试 19 项（线级 7、usage 页 6、AUTH-10/昵称 2、转写仓库 2、删除接线 2）。
+- **harness.yaml 必备测试清单随 V1 退役调整**：移除 `vidu_api_test`/`vidu_signaling_test`（行为与其实现一并删除）；`character_preparation_test` 的角色准备断言在 M4 会话移交时已迁入编辑器/草稿测试（`character_draft_test`），原文件删除，必备清单改指现址。依据 AGENTS.md"默认路由调整须记录依据"。
+- **账号页分层修正**：`account_management.dart` 违 ui-boundary（直读 `lib/app/runtime.dart`）——注销的"服务端删除+本机清理"组合改由 presentation 层 `accountDeletionProvider` 暴露，页面不再触 runtime。
+- **结办记录（2026-12-18，用户授权）**：后续批次任务经用户明示授权手写 `completedAt`（同一结构性视觉门，先例第六次）；三个视觉状态照实保留 `unverified`。最终树证据：analyze 0、998 测试、双端构建、Android 真机 + iOS 模拟器冒烟 passed、check 16 关全过。真实 RTC/计费未验收，属 M7。
